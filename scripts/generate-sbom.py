@@ -123,6 +123,7 @@ def main() -> int:
     out = Path(args.output)
     if not out.is_absolute():
         out = ROOT / out
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(bom, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"SBOM written: {out} ({len(components)} components)")
     return 0
