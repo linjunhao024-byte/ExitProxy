@@ -901,8 +901,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "exitproxy"
-version = "0.11.0"
+name = "gatedock"
+version = "0.11.1"
 dependencies = [
  "base64 0.22.1",
  "regex",

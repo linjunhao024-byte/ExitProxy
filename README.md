@@ -1,11 +1,11 @@
-# ExitProxy
+# GateDock
 
 一个面向 Windows 的本地代理节点、订阅与运行状态桌面控制台，使用 **Tauri 2 + Rust + React + TypeScript + Vite** 构建。兼容读取 v2rayN 7.x 的本地数据目录，并提供独立内核（sing-box / Mihomo / Xray）导入、接管与回滚能力。
 
-当前版本：**v0.11.0**
+当前版本：**v0.11.1**
 
 > **非官方关联声明**  
-> ExitProxy 是独立开源项目，与 v2rayN、sing-box、Mihomo、Xray 等项目的官方团队、维护者或公司**没有隶属、合作、赞助或背书关系**。项目名称、界面与文档中出现的第三方名称仅用于说明兼容目标或协议/数据格式；相关商标与版权归各自权利人所有。  
+> GateDock 是独立开源项目，与 v2rayN、sing-box、Mihomo、Xray 等项目的官方团队、维护者或公司**没有隶属、合作、赞助或背书关系**。项目名称、界面与文档中出现的第三方名称仅用于说明兼容目标或协议/数据格式；相关商标与版权归各自权利人所有。  
 > 本项目不随源码分发上述第三方二进制程序；如需在独立内核模式中使用 sing-box / Mihomo / Xray，请从官方渠道获取并遵守各自许可证。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md)。
 
 ## 亮点
@@ -48,11 +48,11 @@
 ### 独立内核模式（sing-box × Mihomo × Xray）
 
 - **隔离运行**：默认使用 `127.0.0.1:20808`（HTTP/SOCKS 混合）与 `127.0.0.1:20814`（Clash API），TUN 与系统代理关闭，不触碰 v2rayN 的 10808/10814、TUN 和系统代理。
-- **独立存储**：`%APPDATA%\com.exitproxy.app\standalone` 保存 `store.json`、`runtime/` 与 `rulesets/`；从 v2rayN 只读导入节点、路由、DNS/TUN 偏好与订阅，并把内核与规则集复制到独立目录。
+- **独立存储**：`%APPDATA%\com.gatedock.app\standalone` 保存 `store.json`、`runtime/` 与 `rulesets/`；从 v2rayN 只读导入节点、路由、DNS/TUN 偏好与订阅，并把内核与规则集复制到独立目录。
 - **官方内核来源清单**：`src-tauri/runtime-sources.json` 内置 sing-box / Xray-core / Mihomo 官方发布地址、版本与 SHA-256 校验值（清单内嵌进程序并随 `standaloneGetView.runtimeSources` 返回）；`standalone_install_runtime_source` 通过 `curl.exe` 下载、逐字节 SHA-256 校验、`tar.exe` 解压，再以 `cores/.staging-*` 原子替换到 `cores/<core>`，旧内核自动保留最近 3 份备份；`standalone_rollback_runtime_source` 可一键回滚。校验失败会丢弃下载文件且不改动现有内核。
 - **完整管理**：节点 CRUD 与分享链接解析；Clash YAML / Base64 订阅；路由规则 CRUD 与排序启停；DNS（直连 / 远程 / Bootstrap / FakeIP）；TUN 模式；Mihomo 策略组与 `file` / `http` 规则提供者；策略组批量测速；隔离配置校验与实机自测。
 - **正式接管与回滚**：校验通过后备份原独立配置与系统代理，优雅关闭 v2rayN，切换到 10808/10814 并启用 TUN / 系统代理；失败自动恢复；支持一键回滚到隔离模式。TUN 自动路由排除 `100.64.0.0/10`，避免劫持 Tailscale 管理流量。
-- **内置自测**：`ExitProxy.exe --self-test <工作目录>` 校验 Clash 配置解析、YAML 订阅、三内核配置检查与 Mihomo 实机 API/链路/规则提供者；设置 `EXITPROXY_TUN_SMOKE=1` 可追加真实 TUN 烟测（兼容旧变量 `V2UI_TUN_SMOKE`）。
+- **内置自测**：`gatedock.exe --self-test <工作目录>` 校验 Clash 配置解析、YAML 订阅、三内核配置检查与 Mihomo 实机 API/链路/规则提供者；设置 `GATEDOCK_TUN_SMOKE=1` 可追加真实 TUN 烟测（兼容旧变量 `V2UI_TUN_SMOKE`）。
 
 ## 浏览器预览与视觉回归
 
@@ -70,15 +70,15 @@ npm run test:visual               # 与 tests/visual/baseline 逐像素对比（
 npm run test:visual -- --update   # 重建视觉基线
 ```
 
-视觉回归使用 `playwright-core`（不随包下载浏览器）；首次需执行 `npx playwright-core install chromium-headless-shell`，或用 `EXITPROXY_CHROME`（兼容旧变量 `V2UI_CHROME`）指定 Chromium/Chrome。失败时实际截图与差异图写入 `tests/visual/artifacts/`，报告写入 `tests/visual/report.json`（均已在 `.gitignore` 中排除）。
+视觉回归使用 `playwright-core`（不随包下载浏览器）；首次需执行 `npx playwright-core install chromium-headless-shell`，或用 `GATEDOCK_CHROME`（兼容旧变量 `V2UI_CHROME`）指定 Chromium/Chrome。失败时实际截图与差异图写入 `tests/visual/artifacts/`，报告写入 `tests/visual/report.json`（均已在 `.gitignore` 中排除）。
 
 ## 数据与安全
 
-- **数据目录**：v0.11.0 起应用标识为 `com.exitproxy.app`，默认配置目录为 `%APPDATA%\com.exitproxy.app`。首次启动若检测到旧目录 `%APPDATA%\com.v2rayn.webui` 且新目录为空，会自动复制旧设置、历史、守护与独立内核数据（旧目录保留用于回退）。
+- **数据目录**：v0.11.1 起应用标识为 `com.gatedock.app`，默认配置目录为 `%APPDATA%\com.gatedock.app`。首次启动若新目录不存在或为空，会优先从 `%APPDATA%\com.exitproxy.app`、其次从 `%APPDATA%\com.v2rayn.webui` 复制旧设置、历史、守护与独立内核数据（旧目录保留用于回退）。
 - **写前备份**：所有写操作先备份目标数据库/配置文件，主模式备份名为 `*.bak-webui-<时间戳>`（同目录）；独立内核 `store.json` 写入前生成时间戳备份；正式接管保存 `takeover-backup.json`。
 - **数据不出本机**：历史统计与健康守护默认关闭；开启后仅写入本机应用配置目录，不上传任何数据。测速结果默认仅在内存中，只有开启历史统计后才记录采样。
 - **不杀进程**：重启 v2rayN 使用正常关闭主窗口流程（`CloseMainWindow`），超时取消，不强杀。
-- **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ExitProxy`，值为 `"<当前 exe 路径>" --minimized`；升级时会自动清理旧键 `V2rayN-WebUI`。可在顶栏或托盘菜单关闭。
+- **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GateDock`，值为 `"<当前 exe 路径>" --minimized`；升级时会自动清理旧键 `ExitProxy` 与 `V2rayN-WebUI`。可在顶栏或托盘菜单关闭。
 - **权限与 CSP**：Tauri capability 仅授权 `core:default`、`dialog:default`、`notification:default`；未使用 `fs` / `shell` 插件已移除；生产 CSP 禁止内联脚本与 `object-src`，主题初始化已外置为 `src/theme-boot.ts`。
 - **发布安全**：CI 执行类型检查、单测、设计与构建检查、Rust 测试；发布产物生成 `SHA256SUMS`，支持通过证书密钥对 exe 进行 Authenticode 签名（未配置证书时构建为未签名，见 [docs/RELEASE.md](docs/RELEASE.md)）。
 
@@ -88,7 +88,7 @@ npm run test:visual -- --update   # 重建视觉基线
 - **如何自行校验**：
   ```powershell
   # 在下载目录执行（路径以实际为准）
-  certutil -hashfile .\ExitProxy-v0.11.0-windows-x64.exe SHA256
+  certutil -hashfile .\GateDock-v0.11.1-windows-x64.exe SHA256
   # 与 release/SHA256SUMS.txt 或 Release 页面附带的 SHA256SUMS.txt 对照，必须完全一致
   ```
 - **信任来源**：只从本仓库的 GitHub Releases 或源码自行构建；不要从网盘、群聊或第三方镜像下载二次打包版本。若校验和不一致，请立即删除文件并通过 GitHub Issues 反馈。
@@ -110,7 +110,7 @@ cargo build --release --features tauri/custom-protocol --locked
 
 # 生成隐私安全的最小 v2rayN 测试夹具（不含个人路径/节点）
 python scripts/make-v2rayn-fixture.py "$env:TEMP\v2rayN-fixture"
-$env:EXITPROXY_TEST_V2RAYN_DIR = "$env:TEMP\v2rayN-fixture"
+$env:GATEDOCK_TEST_V2RAYN_DIR = "$env:TEMP\v2rayN-fixture"
 
 # Rust 测试（带夹具后会实际执行路由/体检/导入等集成用例）
 cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
@@ -122,9 +122,9 @@ python scripts/generate-sbom.py --output release/sbom.cdx.json
 pwsh -File scripts/release-windows.ps1
 ```
 
-- 构建产物：`src-tauri/target/release/exitproxy.exe`；发布脚本会复制为 `release/ExitProxy-v<version>-windows-x64.exe` 并写入 `release/SHA256SUMS.txt`。
+- 构建产物：`src-tauri/target/release/gatedock.exe`；发布脚本会复制为 `release/GateDock-v<version>-windows-x64.exe` 并写入 `release/SHA256SUMS.txt`。
 - 低内存环境可设置 `CARGO_BUILD_JOBS=1`。
-- **测试可复现性**：`scripts/make-v2rayn-fixture.py` 用纯标准库生成最小 `guiConfigs/guiNDB.db`、`guiNConfig.json` 与日志夹具，不依赖真实 v2rayN 安装；设置 `EXITPROXY_TEST_V2RAYN_DIR` 后相关集成测试不再跳过。依赖真实内核二进制（sing-box / Xray / Mihomo）的实机校验用例在夹具缺少对应 exe 时自动跳过，CI 与普通开发者机器均可稳定运行纯逻辑/夹具测试。工具链版本由 `.nvmrc` 与 `rust-toolchain.toml` 锁定，CI 与发布工作流显式使用同一版本。
+- **测试可复现性**：`scripts/make-v2rayn-fixture.py` 用纯标准库生成最小 `guiConfigs/guiNDB.db`、`guiNConfig.json` 与日志夹具，不依赖真实 v2rayN 安装；设置 `GATEDOCK_TEST_V2RAYN_DIR` 后相关集成测试不再跳过。依赖真实内核二进制（sing-box / Xray / Mihomo）的实机校验用例在夹具缺少对应 exe 时自动跳过，CI 与普通开发者机器均可稳定运行纯逻辑/夹具测试。工具链版本由 `.nvmrc` 与 `rust-toolchain.toml` 锁定，CI 与发布工作流显式使用同一版本。
 
 ## 集成 v2rayN 的说明
 
@@ -138,10 +138,10 @@ pwsh -File scripts/release-windows.ps1
 
 ## 跨平台可能性
 
-当前 v0.11.0 是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用。macOS 可通过 Tauri 2 桌面端 + 平台适配层实现；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+当前 v0.11.1 是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用。macOS 可通过 Tauri 2 桌面端 + 平台适配层实现；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
 
 ## 贡献与许可
 
 - 欢迎提交 Issue 与 Pull Request；提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [SECURITY.md](SECURITY.md)。
-- 本项目以 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布，完整条款见 [LICENSE](LICENSE)。Copyright (C) 2026 ExitProxy contributors。
+- 本项目以 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布，完整条款见 [LICENSE](LICENSE)。Copyright (C) 2026 GateDock contributors。
 - 第三方组件、上游项目与许可证说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

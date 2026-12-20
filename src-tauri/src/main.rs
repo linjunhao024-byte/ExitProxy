@@ -50,8 +50,9 @@ mod tests;
 use std::os::windows::process::CommandExt;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const AUTOSTART_NAME: &str = "ExitProxy";
-const LEGACY_AUTOSTART_NAME: &str = "V2rayN-WebUI";
+const AUTOSTART_NAME: &str = "GateDock";
+const LEGACY_AUTOSTART_NAMES: &[&str] = &["ExitProxy", "V2rayN-WebUI"];
+const LEGACY_APP_DATA_DIRS: &[&str] = &["com.exitproxy.app", "com.v2rayn.webui"];
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(1);
 static EXITING: AtomicBool = AtomicBool::new(false);
 static CLASH_API_PORT: AtomicU16 = AtomicU16::new(0);
@@ -471,8 +472,15 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// v0.11 起应用标识由 com.v2rayn.webui 改为 com.exitproxy.app（避免 `.desktop` 结尾目录在 Windows 上触发 WebView2 初始化崩溃）。
-/// 首次启动时把旧目录中的设置、历史、守护与独立模式数据复制到新目录；旧目录保留用于回退。
+/// v0.11.1 起应用标识改为 `com.gatedock.app`（避免 `.desktop` 结尾目录在 Windows 上触发 WebView2 初始化崩溃）。
+/// 首次启动时优先从 `com.exitproxy.app`、其次从 `com.v2rayn.webui` 复制设置、历史、守护与独立模式数据到新目录；旧目录保留用于回退。
+fn find_legacy_app_data_dir(base_dir: &Path, new_dir: &Path) -> Option<PathBuf> {
+    LEGACY_APP_DATA_DIRS
+        .iter()
+        .map(|name| base_dir.join(name))
+        .find(|dir| dir.is_dir() && dir.as_path() != new_dir)
+}
+
 fn migrate_legacy_app_data(app: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
     {
@@ -482,10 +490,9 @@ fn migrate_legacy_app_data(app: &tauri::AppHandle) {
         let Ok(base_dir) = app.path().data_dir() else {
             return;
         };
-        let legacy_dir = base_dir.join("com.v2rayn.webui");
-        if !legacy_dir.is_dir() || legacy_dir == new_dir {
+        let Some(legacy_dir) = find_legacy_app_data_dir(&base_dir, &new_dir) else {
             return;
-        }
+        };
         let new_dir_empty = !new_dir.exists()
             || fs::read_dir(&new_dir)
                 .map(|mut entries| entries.next().is_none())
@@ -2342,10 +2349,10 @@ async fn export_report_file(
             .map_err(|e| format!("无法定位下载目录：{e}"))?;
         fs::create_dir_all(&dir).map_err(|e| format!("无法创建导出目录：{e}"))?;
         let stamp = now_unix();
-        let mut file = dir.join(format!("exitproxy-diagnostics-{stamp}.{fmt}"));
+        let mut file = dir.join(format!("gatedock-diagnostics-{stamp}.{fmt}"));
         let mut suffix = 1u32;
         while file.exists() {
-            file = dir.join(format!("exitproxy-diagnostics-{stamp}-{suffix}.{fmt}"));
+            file = dir.join(format!("gatedock-diagnostics-{stamp}-{suffix}.{fmt}"));
             suffix += 1;
         }
         fs::write(&file, content.as_bytes())
@@ -2374,10 +2381,10 @@ async fn export_history_file(
             .map_err(|e| format!("无法定位下载目录：{e}"))?;
         fs::create_dir_all(&dir).map_err(|e| format!("无法创建导出目录：{e}"))?;
         let stamp = now_unix();
-        let mut file = dir.join(format!("exitproxy-history-{stamp}.{fmt}"));
+        let mut file = dir.join(format!("gatedock-history-{stamp}.{fmt}"));
         let mut suffix = 1u32;
         while file.exists() {
-            file = dir.join(format!("exitproxy-history-{stamp}-{suffix}.{fmt}"));
+            file = dir.join(format!("gatedock-history-{stamp}-{suffix}.{fmt}"));
             suffix += 1;
         }
         fs::write(&file, content.as_bytes()).map_err(|e| format!("写入历史统计文件失败：{e}"))?;
@@ -2405,10 +2412,10 @@ async fn export_url_batch_file(
             .map_err(|e| format!("无法定位下载目录：{e}"))?;
         fs::create_dir_all(&dir).map_err(|e| format!("无法创建导出目录：{e}"))?;
         let stamp = now_unix();
-        let mut file = dir.join(format!("exitproxy-url-probe-{stamp}.{fmt}"));
+        let mut file = dir.join(format!("gatedock-url-probe-{stamp}.{fmt}"));
         let mut suffix = 1u32;
         while file.exists() {
-            file = dir.join(format!("exitproxy-url-probe-{stamp}-{suffix}.{fmt}"));
+            file = dir.join(format!("gatedock-url-probe-{stamp}-{suffix}.{fmt}"));
             suffix += 1;
         }
         fs::write(&file, content.as_bytes())
@@ -2439,7 +2446,16 @@ fn autostart_value_exists(name: &str) -> bool {
 }
 
 fn autostart_enabled() -> bool {
-    autostart_value_exists(AUTOSTART_NAME) || autostart_value_exists(LEGACY_AUTOSTART_NAME)
+    autostart_value_exists(AUTOSTART_NAME)
+        || LEGACY_AUTOSTART_NAMES
+            .iter()
+            .any(|name| autostart_value_exists(name))
+}
+
+fn cleanup_legacy_autostart() {
+    for name in LEGACY_AUTOSTART_NAMES {
+        delete_autostart_value_quietly(name);
+    }
 }
 
 fn delete_autostart_value_quietly(name: &str) {
@@ -2490,17 +2506,13 @@ fn apply_autostart(enabled: bool) -> Result<bool, String> {
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
-    if enabled {
-        // 升级自旧品牌时清理旧注册表项，避免同一程序注册两条开机启动。
-        delete_autostart_value_quietly(LEGACY_AUTOSTART_NAME);
-    } else {
-        delete_autostart_value_quietly(LEGACY_AUTOSTART_NAME);
-        if !out.status.success() && autostart_enabled() {
-            return Err(format!(
-                "取消开机自启失败：{}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
+    // 升级自旧品牌时清理旧注册表项，避免同一程序注册多条开机启动。
+    cleanup_legacy_autostart();
+    if !enabled && !out.status.success() && autostart_enabled() {
+        return Err(format!(
+            "取消开机自启失败：{}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
     if let Some(item) = TRAY_AUTOSTART_ITEM.get() {
         let _ = item.set_checked(enabled);
@@ -2650,7 +2662,7 @@ fn apply_tray_status(app: &tauri::AppHandle, snap: &RuntimeStatusSnapshot) {
             _ => "系统代理关",
         };
         let tooltip = format!(
-            "ExitProxy · {} · {} · {} · {}",
+            "GateDock · {} · {} · {} · {}",
             shorten_text(&snap.active_name, 20),
             runtime_text,
             tun_text,
@@ -2899,7 +2911,7 @@ fn spawn_health_monitor(app: tauri::AppHandle) {
                         let body = issues.join("\n");
                         let payload = json!({ "issues": issues });
                         let _ = app.emit("health-alert", payload);
-                        send_tray_notification(&app, "ExitProxy 运行提醒", &body);
+                        send_tray_notification(&app, "GateDock 运行提醒", &body);
                         last_alert_key = Some(key);
                     }
                     was_alerting = true;
@@ -2907,7 +2919,7 @@ fn spawn_health_monitor(app: tauri::AppHandle) {
                     let _ = app.emit("health-alert", json!({ "issues": [] }));
                     send_tray_notification(
                         &app,
-                        "ExitProxy 已恢复",
+                        "GateDock 已恢复",
                         "核心服务、代理端口与 TUN 状态恢复正常。",
                     );
                     was_alerting = false;
@@ -3104,7 +3116,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         autostart_enabled(),
         None::<&str>,
     )?;
-    let quit_item = MenuItem::with_id(app, "quit", "退出 ExitProxy", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "退出 GateDock", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -3129,7 +3141,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     builder
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .tooltip("ExitProxy")
+        .tooltip("GateDock")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main_window(app),
             "refresh" => {
@@ -3196,7 +3208,7 @@ mod win_single {
     }
 
     pub fn acquire() -> bool {
-        let name: Vec<u16> = std::ffi::OsStr::new("Local\\ExitProxy-SingleInstance-v1")
+        let name: Vec<u16> = std::ffi::OsStr::new("Local\\GateDock-SingleInstance-v1")
             .encode_wide()
             .chain(Some(0))
             .collect();
@@ -3210,7 +3222,7 @@ mod win_single {
     }
 
     pub fn focus_existing() {
-        let title: Vec<u16> = std::ffi::OsStr::new("ExitProxy")
+        let title: Vec<u16> = std::ffi::OsStr::new("GateDock")
             .encode_wide()
             .chain(Some(0))
             .collect();

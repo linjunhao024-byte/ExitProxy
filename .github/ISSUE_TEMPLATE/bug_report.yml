@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible defect in ExitProxy
+description: Report a reproducible defect in GateDock
 labels: ["bug"]
 body:
   - type: markdown
@@ -10,8 +10,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: ExitProxy version
-      placeholder: v0.11.0
+      label: GateDock version
+      placeholder: v0.11.1
     validations:
       required: true
   - type: input

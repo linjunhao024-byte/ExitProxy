@@ -1012,7 +1012,7 @@ function App() {
             <ShieldCheck size={24} strokeWidth={2} />
           </div>
           <div>
-            <h1>ExitProxy</h1>
+            <h1>GateDock</h1>
             <p>正在读取 v2rayN 节点与运行状态…</p>
           </div>
           <div className="boot-bars" aria-hidden="true">
@@ -1491,7 +1491,7 @@ function App() {
         </section>
 
         <footer className="page-footer">
-          <span>ExitProxy · 本地桌面面板</span>
+          <span>GateDock · 本地桌面面板</span>
           <span>
             配置变更实时同步 · 自动校准 30s · 最近刷新{" "}
             {new Date(dashboard.refreshedAt * 1000).toLocaleTimeString("zh-CN", { hour12: false })}

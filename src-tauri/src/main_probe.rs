@@ -764,7 +764,7 @@ pub(super) fn run_url_probe(
             .arg("--write-out")
             .arg("%{http_code}|%{time_dns}|%{time_connect}|%{time_appconnect}|%{time_starttransfer}|%{time_total}|%{num_redirects}|%{remote_ip}|%{size_download}|%{url_effective}")
             .arg("--user-agent")
-            .arg("ExitProxy-URLProbe/0.11.0")
+            .arg("GateDock-URLProbe/0.11.1")
             .arg(url)
             .env("NO_PROXY", "")
             .env("no_proxy", "")

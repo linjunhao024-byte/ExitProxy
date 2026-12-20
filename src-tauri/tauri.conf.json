@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ExitProxy",
-  "version": "0.11.0",
-  "identifier": "com.exitproxy.app",
+  "productName": "GateDock",
+  "version": "0.11.1",
+  "identifier": "com.gatedock.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ExitProxy",
+        "title": "GateDock",
         "width": 1280,
         "height": 880,
         "minWidth": 900,

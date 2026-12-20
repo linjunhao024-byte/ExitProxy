@@ -39,19 +39,24 @@ try {
     Pop-Location
   }
 
-  $exe = Join-Path $root "src-tauri\target\release\exitproxy.exe"
+  $targetDir = if (-not [string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
+    $env:CARGO_TARGET_DIR
+  } else {
+    Join-Path $root "src-tauri\target"
+  }
+  $exe = Join-Path $targetDir "release\gatedock.exe"
   if (-not (Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
   $outPath = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $root $OutDir }
   if (-not (Test-Path -LiteralPath $outPath)) { New-Item -ItemType Directory -Path $outPath -Force | Out-Null }
-  $artifact = Join-Path $outPath "ExitProxy-v$version-windows-x64.exe"
+  $artifact = Join-Path $outPath "GateDock-v$version-windows-x64.exe"
   Copy-Item -LiteralPath $exe -Destination $artifact -Force
 
   if ($Sign) {
-    $thumbprint = $env:EXITPROXY_SIGN_CERT_THUMBPRINT
+    $thumbprint = $env:GATEDOCK_SIGN_CERT_THUMBPRINT
     if ([string]::IsNullOrWhiteSpace($thumbprint)) {
-      throw "Sign requested but EXITPROXY_SIGN_CERT_THUMBPRINT is not set"
+      throw "Sign requested but GATEDOCK_SIGN_CERT_THUMBPRINT is not set"
     }
-    $signtool = $env:EXITPROXY_SIGNTOOL
+    $signtool = $env:GATEDOCK_SIGNTOOL
     if ([string]::IsNullOrWhiteSpace($signtool)) {
       $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
       if ($cmd) { $signtool = $cmd.Source }
@@ -66,11 +71,11 @@ try {
         if ($candidate) { $signtool = $candidate.FullName }
       }
     }
-    if ([string]::IsNullOrWhiteSpace($signtool)) { throw "signtool.exe not found; install Windows SDK or set EXITPROXY_SIGNTOOL" }
-    $timestamp = if ([string]::IsNullOrWhiteSpace($env:EXITPROXY_SIGN_TIMESTAMP_URL)) {
+    if ([string]::IsNullOrWhiteSpace($signtool)) { throw "signtool.exe not found; install Windows SDK or set GATEDOCK_SIGNTOOL" }
+    $timestamp = if ([string]::IsNullOrWhiteSpace($env:GATEDOCK_SIGN_TIMESTAMP_URL)) {
       "http://timestamp.digicert.com"
     } else {
-      $env:EXITPROXY_SIGN_TIMESTAMP_URL
+      $env:GATEDOCK_SIGN_TIMESTAMP_URL
     }
     & $signtool sign /sha1 $thumbprint /fd sha256 /tr $timestamp /td sha256 "$artifact"
     if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }

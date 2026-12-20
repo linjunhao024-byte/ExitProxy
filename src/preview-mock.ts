@@ -916,8 +916,8 @@ function makeBackupEntries(): BackupEntry[] {
       kind: "store",
       fileName: `store.json.bak-webui-${t - 900}`,
       targetName: "store.json",
-      path: `C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\standalone\\store.json.bak-webui-${t - 900}`,
-      currentPath: "C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\standalone\\store.json",
+      path: `C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\standalone\\store.json.bak-webui-${t - 900}`,
+      currentPath: "C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\standalone\\store.json",
       size: 48261,
       modifiedAt: t - 900,
       currentSize: 49102,
@@ -944,8 +944,8 @@ function makeBackupEntries(): BackupEntry[] {
       kind: "store",
       fileName: `store.json.bak-webui-${t - 7200}`,
       targetName: "store.json",
-      path: `C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\standalone\\store.json.bak-webui-${t - 7200}`,
-      currentPath: "C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\standalone\\store.json",
+      path: `C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\standalone\\store.json.bak-webui-${t - 7200}`,
+      currentPath: "C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\standalone\\store.json",
       size: 46120,
       modifiedAt: t - 7200,
       currentSize: 49102,
@@ -957,7 +957,7 @@ function makeBackupEntries(): BackupEntry[] {
       kind: "takeover",
       fileName: "takeover-backup.json",
       targetName: "takeover-backup.json",
-      path: "C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\standalone\\takeover-backup.json",
+      path: "C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\standalone\\takeover-backup.json",
       currentPath: "",
       size: 52884,
       modifiedAt: t - 10800,
@@ -974,7 +974,7 @@ function makeBackupCenter(): BackupCenterView {
   return {
     entries: makeBackupEntries(),
     mainDir: `${DEMO_PATH}\\guiConfigs`,
-    standaloneDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\standalone",
+    standaloneDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\standalone",
     standaloneProfile: "isolated",
     generatedAt: now(),
   };
@@ -1084,7 +1084,7 @@ function makeHistorySettingsView(): HistorySettingsView {
   return {
     enabled: mockHistorySettings.enabled,
     retentionDays: mockHistorySettings.retentionDays,
-    dbPath: "C:\\Users\\Demo\\AppData\\Roaming\\com.exitproxy.app\\history.db",
+    dbPath: "C:\\Users\\Demo\\AppData\\Roaming\\com.gatedock.app\\history.db",
     dbSizeBytes: mockHistoryHasData ? 286720 : 0,
     totalLatencySamples: mockHistoryHasData ? 1128 : 0,
     totalTrafficSamples: mockHistoryHasData ? 14168 : 0,
@@ -1618,11 +1618,11 @@ function handleCommand(cmd: string, payload: unknown): unknown {
       return `${DEMO_PATH}\\export-demo.txt`;
     case "export_history_file": {
       const fmt = String(toRecord(payload).format ?? "csv");
-      return `${DEMO_PATH}\\Downloads\\exitproxy-history-demo.${fmt}`;
+      return `${DEMO_PATH}\\Downloads\\gatedock-history-demo.${fmt}`;
     }
     case "export_url_batch_file": {
       const fmt = String(toRecord(payload).format ?? "json");
-      return `${DEMO_PATH}\\Downloads\\exitproxy-url-probe-demo.${fmt}`;
+      return `${DEMO_PATH}\\Downloads\\gatedock-url-probe-demo.${fmt}`;
     }
     case "set_v2rayn_path":
       return DEMO_PATH;
@@ -1716,5 +1716,5 @@ export function installPreviewMock() {
   document.documentElement.dataset.preview = "1";
   mockWindows("main");
   mockIPC((cmd, payload) => handleCommand(cmd, payload), { shouldMockEvents: true });
-  console.info("[exitproxy] 浏览器预览模式已启用：使用内置样例数据，不会连接真实 v2rayN。");
+  console.info("[gatedock] 浏览器预览模式已启用：使用内置样例数据，不会连接真实 v2rayN。");
 }

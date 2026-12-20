@@ -1,6 +1,6 @@
-# Contributing to ExitProxy
+# Contributing to GateDock
 
-Thanks for considering a contribution! ExitProxy is an independent open-source project; please keep discussions respectful and focused on the product and its users.
+Thanks for considering a contribution! GateDock is an independent open-source project; please keep discussions respectful and focused on the product and its users.
 
 ## Development setup
 
@@ -23,7 +23,7 @@ Thanks for considering a contribution! ExitProxy is an independent open-source p
    cargo test --release --features tauri/custom-protocol -- --test-threads=1
    ```
 
-   Some legacy database integration tests require a real v2rayN 7.x data directory; set `EXITPROXY_TEST_V2RAYN_DIR` to a local copy, otherwise those tests skip automatically.
+   Some legacy database integration tests require a real v2rayN 7.x data directory; set `GATEDOCK_TEST_V2RAYN_DIR` to a local copy, otherwise those tests skip automatically.
 
 ## Code guidelines
 

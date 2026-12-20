@@ -175,7 +175,7 @@ fn run_single_tun_smoke(
         if !is_port_listening(proxy_port) {
             return Err("TUN 模式下本地代理端口未监听".to_string());
         }
-        let mut route_detail = "未指定防断连对端（EXITPROXY_TUN_SMOKE_PEER），跳过路由接口校验".to_string();
+        let mut route_detail = "未指定防断连对端（GATEDOCK_TUN_SMOKE_PEER），跳过路由接口校验".to_string();
         if !peer.is_empty() {
             let before = match peer_before {
                 Some(Ok(alias)) => alias.clone(),
@@ -260,7 +260,7 @@ fn run_tun_smoke_steps(root: &Path, base: &StandaloneStore, steps: &mut Vec<Self
     })();
     self_test_record(steps, "tun-nonadmin-preflight", deny_result);
 
-    let peer = std::env::var("EXITPROXY_TUN_SMOKE_PEER")
+    let peer = std::env::var("GATEDOCK_TUN_SMOKE_PEER")
         .ok()
         .filter(|v| !v.trim().is_empty())
         .or_else(|| std::env::var("V2UI_TUN_SMOKE_PEER").ok())
@@ -692,7 +692,7 @@ rules:
         })();
         self_test_record(&mut steps, "backup-list", backup_result);
 
-        let tun_smoke_enabled = std::env::var("EXITPROXY_TUN_SMOKE")
+        let tun_smoke_enabled = std::env::var("GATEDOCK_TUN_SMOKE")
             .ok()
             .filter(|v| !v.is_empty())
             .or_else(|| std::env::var("V2UI_TUN_SMOKE").ok())

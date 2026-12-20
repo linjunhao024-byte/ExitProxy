@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ExitProxy visual regression (v0.11.0)
+ * GateDock visual regression (v0.11.1)
  *
  * Uses the existing browser preview mock (`?preview=1&nodes=260`) and
  * Playwright Core (no bundled browser) to capture deterministic screenshots
@@ -16,7 +16,7 @@
  *
  * Browser requirement (once):
  *   npx playwright-core install chromium-headless-shell
- *   (or point EXITPROXY_CHROME to an existing Chromium/Chrome executable)
+ *   (or point GATEDOCK_CHROME to an existing Chromium/Chrome executable)
  */
 
 import { chromium } from "playwright-core";
@@ -34,7 +34,7 @@ const reportPath = path.join(projectRoot, "tests", "visual", "report.json");
 const args = process.argv.slice(2);
 const update = args.includes("--update");
 const baseUrlArg = args.find((a) => a.startsWith("--base-url="));
-const baseUrl = (baseUrlArg ? baseUrlArg.slice("--base-url=".length) : process.env.EXITPROXY_PREVIEW_URL || process.env.V2UI_PREVIEW_URL || "http://127.0.0.1:4173").replace(/\/$/, "");
+const baseUrl = (baseUrlArg ? baseUrlArg.slice("--base-url=".length) : process.env.GATEDOCK_PREVIEW_URL || process.env.V2UI_PREVIEW_URL || "http://127.0.0.1:4173").replace(/\/$/, "");
 const fixedTime = new Date("2026-12-19T10:00:00+08:00");
 const CHANNEL_TOLERANCE = 16;
 const ALLOWED_RATIO = 0.0015;
@@ -269,13 +269,13 @@ async function main() {
   ensureDirs();
   await checkServer();
   const launchOptions = { headless: true };
-  const chromePath = process.env.EXITPROXY_CHROME || process.env.V2UI_CHROME;
+  const chromePath = process.env.GATEDOCK_CHROME || process.env.V2UI_CHROME;
   if (chromePath) launchOptions.executablePath = chromePath;
   let browser;
   try {
     browser = await chromium.launch(launchOptions);
   } catch (error) {
-    throw new Error(`Unable to launch headless Chromium via Playwright Core. Run "npx playwright-core install chromium-headless-shell" or set EXITPROXY_CHROME (${error.message.split("\n")[0]})`);
+    throw new Error(`Unable to launch headless Chromium via Playwright Core. Run "npx playwright-core install chromium-headless-shell" or set GATEDOCK_CHROME (${error.message.split("\n")[0]})`);
   }
 
   const results = [];
@@ -313,7 +313,7 @@ async function main() {
 
   const failed = results.filter((r) => r.status === "fail" || r.status === "missing-baseline");
   const report = {
-    version: "0.11.0",
+    version: "0.11.1",
     mode: update ? "update" : "compare",
     baseUrl,
     viewport: { 500: "500x766", 320: "320x568" },

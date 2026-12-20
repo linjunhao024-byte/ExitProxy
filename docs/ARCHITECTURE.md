@@ -1,10 +1,10 @@
-# ExitProxy Architecture
+# GateDock Architecture
 
-> Applies to v0.11.0. ExitProxy is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
+> Applies to v0.11.1. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
 
 ## 1. Product shape
 
-ExitProxy is a local desktop console made of two cooperating halves:
+GateDock is a local desktop console made of two cooperating halves:
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -26,7 +26,7 @@ ExitProxy is a local desktop console made of two cooperating halves:
             │ read-only / guarded   │ child processes & local HTTP
 ┌───────────▼────────────┐  ┌───────▼─────────────────────────┐
 │ v2rayN 7.x data (main) │  │ Standalone storage & cores      │
-│ guiConfigs/guiNDB.db   │  │ %APPDATA%/com.exitproxy.app │
+│ guiConfigs/guiNDB.db   │  │ %APPDATA%/com.gatedock.app │
 │ guiConfigs/guiNConfig  │  │  /standalone/{runtime,rulesets} │
 └────────────────────────┘  └─────────────────────────────────┘
 ```
@@ -40,11 +40,11 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 - Reads `guiConfigs/guiNDB.db` through SQLite read-only connections (`SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NO_MUTEX`) and `guiNConfig.json`.
 - Displays active profile, protocol/endpoint, local inbound port, TUN/system-proxy state, route status, logs, and process/port state.
 - All writes (switch active node, routing rule changes) go through backup-first helpers and are serialized by `SWITCH_NODE_LOCK`.
-- `v2rayN.exe` remains the proxy runtime in this mode; ExitProxy is a control panel, not a replacement binary in main mode.
+- `v2rayN.exe` remains the proxy runtime in this mode; GateDock is a control panel, not a replacement binary in main mode.
 
 ### 2.2 Standalone mode
 
-- Independent data root: `%APPDATA%\com.exitproxy.app\standalone\`.
+- Independent data root: `%APPDATA%\com.gatedock.app\standalone\`.
 - Generates configurations for sing-box, Mihomo, and Xray; validates them before launch; starts/stops/restarts cores; talks to the local Clash API for live connections, groups, and traffic.
 - Supports isolated operation (default `127.0.0.1:20808` + Clash API `20814`, system proxy/TUN untouched) and explicit takeover (`10808`/`10814`, TUN/system proxy, with `takeover-backup.json` rollback).
 - Copies required binaries/rulesets from a user-supplied v2rayN installation or standalone source directory at import/prepare time. The source repository does not ship those binaries.
@@ -52,7 +52,7 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 ## 3. Frontend structure
 
 - `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry.
-- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.11.0` version chip.
+- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.11.1` version chip.
 - Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs and controller), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
 - Pure logic modules: `node-groups.ts`, `node-filter.ts`, `node-prefs.ts`, `connections.ts`, `guard.ts`, `history-insights.ts`, `theme-pref.ts`, `routing-*`.
 - `src/preview-mock.ts`: deterministic browser preview data (`?preview=1`), no real config access.
@@ -81,9 +81,9 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 
 All application-owned state lives under the Tauri app config directory:
 
-- Windows: `%APPDATA%\com.exitproxy.app\`
+- Windows: `%APPDATA%\com.gatedock.app\`
 - Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/runtime/`, `standalone/rulesets/`, window state.
-- v0.11.0 migrates an existing `%APPDATA%\com.v2rayn.webui` directory on first launch if the new directory is absent/empty; the legacy directory is left untouched for rollback.
+- v0.11.1 migrates an existing `%APPDATA%\com.exitproxy.app` (preferred, from the temporary rename) or `%APPDATA%\com.v2rayn.webui` directory on first launch if the new `com.gatedock.app` directory is absent/empty; legacy directories are left untouched for rollback.
 - v2rayN data directory is selected by the user and is never copied wholesale into the app data root in main mode.
 
 ## 6. Process, thread, and polling model

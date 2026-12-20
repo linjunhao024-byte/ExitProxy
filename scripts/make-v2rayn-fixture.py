@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a minimal, privacy-safe v2rayN 7.x data fixture for ExitProxy tests.
+"""Create a minimal, privacy-safe v2rayN 7.x data fixture for GateDock tests.
 
 The fixture contains only synthetic nodes/rules and is suitable for committing
 to CI output artifacts or generating locally before running `cargo test`.

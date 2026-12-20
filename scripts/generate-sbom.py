@@ -109,11 +109,11 @@ def main() -> int:
         "version": 1,
         "metadata": {
             "timestamp": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "tools": {"components": [{"type": "application", "name": "exitproxy-sbom-script", "version": "1.0.0"}]},
+            "tools": {"components": [{"type": "application", "name": "gatedock-sbom-script", "version": "1.0.0"}]},
             "component": {
                 "type": "application",
-                "bom-ref": f"pkg:generic/exitproxy@{version}",
-                "name": "exitproxy",
+                "bom-ref": f"pkg:generic/gatedock@{version}",
+                "name": "gatedock",
                 "version": version,
                 "licenses": [{"license": {"id": "GPL-3.0-only"}}],
             },

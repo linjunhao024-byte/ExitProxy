@@ -1,8 +1,8 @@
 [package]
-name = "exitproxy"
-version = "0.11.0"
+name = "gatedock"
+version = "0.11.1"
 edition = "2021"
-description = "ExitProxy desktop console for local proxy runtimes and v2rayN-compatible profiles"
+description = "GateDock desktop console for local proxy runtimes and v2rayN-compatible profiles"
 license = "GPL-3.0-only"
 
 [build-dependencies]

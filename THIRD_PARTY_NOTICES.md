@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-ExitProxy itself is licensed under **GPL-3.0-only** (see [LICENSE](LICENSE)). This file lists third-party software referenced, linked, or optionally used by ExitProxy. It is provided for attribution convenience and is not a substitute for the actual license texts of those projects.
+GateDock itself is licensed under **GPL-3.0-only** (see [LICENSE](LICENSE)). This file lists third-party software referenced, linked, or optionally used by GateDock. It is provided for attribution convenience and is not a substitute for the actual license texts of those projects.
 
 ## 1. Direct build/runtime dependencies (not redistributed as separate binaries)
 
@@ -26,11 +26,11 @@ The complete dependency graph and versions are pinned by `package-lock.json` and
 
 ## 2. Optional upstream proxy software (NOT bundled in this source repository)
 
-ExitProxy can read data from, launch, or copy binaries belonging to the following independent projects when the user has installed them locally. These projects are **not** part of ExitProxy's source distribution and are **not** affiliated with or endorsed by ExitProxy.
+GateDock can read data from, launch, or copy binaries belonging to the following independent projects when the user has installed them locally. These projects are **not** part of GateDock's source distribution and are **not** affiliated with or endorsed by GateDock.
 
 | Project | Typical license | Notes |
 | --- | --- | --- |
-| v2rayN | GPL-3.0 | Windows desktop client; ExitProxy only reads its `guiConfigs` data in read-only mode and can optionally launch it. |
+| v2rayN | GPL-3.0 | Windows desktop client; GateDock only reads its `guiConfigs` data in read-only mode and can optionally launch it. |
 | sing-box | GPL-3.0 | Independent core used by standalone mode if the user supplies it. |
 | Mihomo (Clash Meta) | GPL-3.0 | Independent core used by standalone mode if the user supplies it. |
 | Xray-core | MPL-2.0 | Adapter core used by standalone mode if the user supplies it. |
@@ -43,4 +43,4 @@ ExitProxy can read data from, launch, or copy binaries belonging to the followin
 
 "v2rayN", "sing-box", "Mihomo", "Clash", "Xray", and other names are used solely to identify compatibility targets or data formats. All trademarks remain the property of their respective owners.
 
-_Last updated: 2026-12-20 (v0.11.0)_
+_Last updated: 2026-12-21 (v0.11.1)_

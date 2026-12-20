@@ -1,7 +1,7 @@
     use super::*;
 
     fn real_root() -> PathBuf {
-        std::env::var_os("EXITPROXY_TEST_V2RAYN_DIR")
+        std::env::var_os("GATEDOCK_TEST_V2RAYN_DIR")
             .map(PathBuf::from)
             .unwrap_or_default()
     }

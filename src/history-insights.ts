@@ -184,7 +184,7 @@ export function buildHistoryReportText(
   const peakDown = Math.max(0, ...stats.trafficSeries.map((bucket) => bucket.downBps));
   const peakUp = Math.max(0, ...stats.trafficSeries.map((bucket) => bucket.upBps));
   const lines = [
-    `ExitProxy 历史统计简报（${rangeLabel}${nodeLabel ? ` · 节点：${nodeLabel}` : " · 全部节点"}）`,
+    `GateDock 历史统计简报（${rangeLabel}${nodeLabel ? ` · 节点：${nodeLabel}` : " · 全部节点"}）`,
     `生成时间：${formatCsvTime(stats.generatedAt)}`,
     "",
     `核心可用率：${stats.trafficSamples > 0 ? `${stats.trafficAvailabilityPct.toFixed(1)}%` : "—"}（可用 ${stats.trafficAvailable}/${stats.trafficSamples} 样本）`,

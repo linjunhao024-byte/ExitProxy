@@ -1,9 +1,28 @@
     use super::*;
 
     #[test]
+    fn legacy_app_data_prefers_gatedock_rename_source_over_v2rayn() {
+        let root = std::env::temp_dir().join(format!(
+            "gatedock-migrate-select-{}-{}",
+            std::process::id(),
+            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let new_dir = root.join("com.gatedock.app");
+        let old_rename = root.join("com.exitproxy.app");
+        let old_v2rayn = root.join("com.v2rayn.webui");
+        fs::create_dir_all(&old_v2rayn).unwrap();
+        assert_eq!(find_legacy_app_data_dir(&root, &new_dir), Some(old_v2rayn.clone()));
+        fs::create_dir_all(&old_rename).unwrap();
+        assert_eq!(find_legacy_app_data_dir(&root, &new_dir), Some(old_rename.clone()));
+        assert_eq!(find_legacy_app_data_dir(&root, &old_rename), Some(old_v2rayn.clone()));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn copy_dir_recursive_copies_nested_files() {
         let root = std::env::temp_dir().join(format!(
-            "exitproxy-migrate-test-{}-{}",
+            "gatedock-migrate-test-{}-{}",
             std::process::id(),
             TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
@@ -20,7 +39,7 @@
     }
 
     fn real_v2rayn_root() -> PathBuf {
-        std::env::var_os("EXITPROXY_TEST_V2RAYN_DIR")
+        std::env::var_os("GATEDOCK_TEST_V2RAYN_DIR")
             .map(PathBuf::from)
             .unwrap_or_default()
     }
@@ -33,7 +52,7 @@
             return None;
         }
         let dir = std::env::temp_dir().join(format!(
-            "exitproxy_test_{}_{}",
+            "gatedock_test_{}_{}",
             std::process::id(),
             TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
@@ -732,7 +751,7 @@
 
     #[test]
     fn history_records_and_aggregates_locally() {
-        let dir = std::env::temp_dir().join(format!("exitproxy-history-test-{}", now_unix()));
+        let dir = std::env::temp_dir().join(format!("gatedock-history-test-{}", now_unix()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -841,7 +860,7 @@
         assert_eq!(stats_7d.latency_availability_pct, 50.0);
         assert_eq!(stats_7d.latency_avg_ms, 50);
 
-        let retention_dir = std::env::temp_dir().join(format!("exitproxy-history-retention-{}", now_unix()));
+        let retention_dir = std::env::temp_dir().join(format!("gatedock-history-retention-{}", now_unix()));
         let _ = fs::remove_dir_all(&retention_dir);
         fs::create_dir_all(&retention_dir).unwrap();
         history::save_settings(
@@ -963,7 +982,7 @@
         assert_eq!(guard::compute_phase(&settings, &runtime, true, 0), "waiting");
 
         let dir = std::env::temp_dir().join(format!(
-            "exitproxy-guard-test-{}-{}",
+            "gatedock-guard-test-{}-{}",
             now_unix(),
             TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));

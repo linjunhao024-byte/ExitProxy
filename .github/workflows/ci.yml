@@ -58,7 +58,7 @@ jobs:
       - name: Upload SBOM
         uses: actions/upload-artifact@v4
         with:
-          name: ExitProxy-sbom
+          name: GateDock-sbom
           path: release/sbom.cdx.json
 
       - name: Generate privacy-safe v2rayN test fixture
@@ -67,7 +67,7 @@ jobs:
       - name: Rust tests
         working-directory: src-tauri
         env:
-          EXITPROXY_TEST_V2RAYN_DIR: ${{ runner.temp }}/v2rayN-fixture
+          GATEDOCK_TEST_V2RAYN_DIR: ${{ runner.temp }}/v2rayN-fixture
         run: cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
 
       - name: Rust release build smoke test

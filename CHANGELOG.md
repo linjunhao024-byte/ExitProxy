@@ -1,12 +1,18 @@
 # 更新日志
 
+## v0.11.1 — 2026-12-21
+
+### 正式定名 GateDock 与迁移收尾
+- **产品更名 GateDock**：应用标识改为 `com.gatedock.app`（避免 Windows 上 `.desktop` 结尾的数据目录触发 WebView2 初始化崩溃），窗口标题、托盘、通知、单实例互斥名、自启注册表项（`GateDock`）、导出文件名、URL 探测 User-Agent 与体检/历史报告标题统一新品牌；应用图标沿用现有资源。
+- **旧数据自动迁移**：首次启动若新配置目录不存在/为空，会优先从 `%APPDATA%\com.exitproxy.app`（临时过渡名称）复制旧设置、历史 DB、守护与独立模式数据，不存在时再回退到 `%APPDATA%\com.v2rayn.webui`；旧目录保留用于回退。自启同时兼容旧键 `ExitProxy` 与 `V2rayN-WebUI`，并在启用/关闭时清理。
+- **仓库与发布产物**：本地仓库与 GitHub 仓库统一为 `GateDock`，Release 资产与校验文件名同步更名；移除旧品牌发布产物与桌面快捷方式。
+- **版本升级**：版本号统一升级至 `0.11.1`；Rust 测试新增旧数据目录候选优先级用例，共 **30 passed / 0 failed**；前端单测 17 项、设计检查 0 error / 0 warning、视觉回归 10/10（基线已更新并复跑 0.000% 差异）、发布卫生扫描通过。
+
 ## v0.11.0 — 2026-12-20
 
-### P0：开源前品牌、许可证与仓库卫生
-- **产品更名 ExitProxy**：应用标识改为 `com.exitproxy.app`（避免 Windows 上 `.desktop` 结尾的数据目录触发 WebView2 初始化崩溃），窗口标题、托盘、通知、单实例互斥名、自启注册表项（`ExitProxy`）、导出文件名、URL 探测 User-Agent 与体检/历史报告标题统一新品牌；应用图标沿用现有资源。
-- **旧数据自动迁移**：首次启动检测到 `%APPDATA%\com.v2rayn.webui` 且新配置目录不存在/为空时，复制旧设置、历史 DB、守护与独立模式数据到新目录；旧目录保留用于回退。自启同时兼容旧键 `V2rayN-WebUI` 并在启用/关闭时清理。
+### P0：开源前许可证与仓库卫生
 - **许可证**：项目以 GPL-3.0-only 发布（新增 `LICENSE`、`THIRD_PARTY_NOTICES.md`）；README 增补非官方关联声明与上游第三方说明。
-- **个人路径清理**：预览 mock、测试夹具与文档中的个人目录/用户名改为占位符或环境变量 `EXITPROXY_TEST_V2RAYN_DIR`。
+- **个人路径清理**：预览 mock、测试夹具与文档中的个人目录/用户名改为占位符或环境变量 `GATEDOCK_TEST_V2RAYN_DIR`。
 - **仓库整理**：产品源码迁移至干净仓库目录，排除构建产物、备份、日志与测试包。
 
 ### P1：发布工程与安全加固
@@ -25,7 +31,7 @@
 - 版本号统一升级至 `0.11.0`；Rust 测试新增旧数据目录递归复制用例，共 **24 passed / 0 failed**；前端单测 17 项、设计检查 0 error / 0 warning、视觉回归 10/10（差异 0.000%）、发布卫生扫描通过。
 
 ### 发布收尾（2026-12-21）
-- **实机冒烟修复**：确认 `com.exitproxy.desktop` 会触发 WebView2 初始化崩溃，应用标识最终定为 `com.exitproxy.app` 并同步文档/预览 mock；`running_v2rayn_dir` 改为原生 Toolhelp + `QueryFullProcessImageNameW` 读取正在运行的 `v2rayN.exe` 路径，不再依赖个人路径配置或 PowerShell 子进程。
+- **实机冒烟修复**：确认以 `.desktop` 结尾的应用标识会触发 WebView2 初始化崩溃，最终固定在 `.app` 后缀命名并同步文档/预览 mock；`running_v2rayn_dir` 改为原生 Toolhelp + `QueryFullProcessImageNameW` 读取正在运行的 `v2rayN.exe` 路径，不再依赖个人路径配置或 PowerShell 子进程。
 - **测试可复现性与供应链**：新增 `.nvmrc`（Node 22.23.2）、`rust-toolchain.toml`（Rust 1.97.1）、`scripts/make-v2rayn-fixture.py`（隐私安全的最小 v2rayN 7.x 夹具）、`scripts/generate-sbom.py`（CycloneDX 1.5 SBOM）；CI/发布工作流锁定工具链、生成并向 Release 附带 SBOM，新增报告性质的 `npm audit` / `cargo audit` 任务；Rust 测试在夹具下覆盖路由/导入等集成用例。
 - **独立内核来源清单**：新增 `src-tauri/runtime-sources.json` 与 `src-tauri/src/standalone/runtime_sources.rs`，内置 sing-box / Xray-core / Mihomo 官方版本、URL 与 SHA-256；支持下载校验、原子替换、最近 3 份备份、回滚与 `runtime/installed-sources.json` 记录，新增 `standalone_runtime_sources` / `standalone_install_runtime_source` / `standalone_rollback_runtime_source` 命令，并在 `StandaloneView.runtimeSources` 暴露状态。
 - **性能继续优化**：配置监视改为 Windows 原生目录变更通知事件驱动（350ms 防抖，非 Windows 保留低频轮询）；新增 `RuntimeStatusSnapshot` 合并托盘刷新与健康巡检的配置/进程/端口/TUN/系统代理读取，异常时仅复测一次。

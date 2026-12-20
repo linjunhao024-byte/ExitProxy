@@ -409,7 +409,7 @@ fn try_auto_switch(
             message.clone(),
         );
         save_state(dir, state).ok();
-        send_tray_notification(app, "ExitProxy 健康守护", &message);
+        send_tray_notification(app, "GateDock 健康守护", &message);
         return;
     };
 
@@ -470,7 +470,7 @@ fn try_auto_switch(
                 "toId": candidate.id,
             });
             let _ = app.emit("guard-switched", payload);
-            send_tray_notification(app, "ExitProxy 自动切换", &message);
+            send_tray_notification(app, "GateDock 自动切换", &message);
         }
         Err(err) => {
             state.runtime.last_result = "switch_failed".to_string();
@@ -494,7 +494,7 @@ fn try_auto_switch(
                 message.clone(),
             );
             save_state(dir, state).ok();
-            send_tray_notification(app, "ExitProxy 健康守护", &message);
+            send_tray_notification(app, "GateDock 健康守护", &message);
         }
     }
 }
@@ -1001,7 +1001,7 @@ pub async fn guard_rollback_last_switch(
                     "toId": target_row.id,
                 });
                 let _ = app_handle.emit("guard-switched", payload);
-                send_tray_notification(&app_handle, "ExitProxy 手动回滚", &state.runtime.last_message);
+                send_tray_notification(&app_handle, "GateDock 手动回滚", &state.runtime.last_message);
                 Ok(build_guard_view(&dir, Some(&root), now_unix()))
             }
             Err(err) => {

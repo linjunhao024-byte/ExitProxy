@@ -206,7 +206,7 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
   }
 
   async function restartElevated() {
-    const ok = await confirm("将通过 Windows UAC 以管理员身份重新启动 ExitProxy，用于启用 TUN 与正式接管。确定继续吗？", {
+    const ok = await confirm("将通过 Windows UAC 以管理员身份重新启动 GateDock，用于启用 TUN 与正式接管。确定继续吗？", {
       title: "以管理员身份重启",
       kind: "warning",
       okLabel: "继续",

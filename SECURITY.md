@@ -17,9 +17,9 @@ Please **do not** open a public issue for security vulnerabilities. Report priva
 
 We aim to acknowledge reports within 72 hours and coordinate a fix and disclosure timeline with the reporter.
 
-## Security model and hardening in v0.11.0
+## Security model and hardening in v0.11.1
 
-- **Local-first**: ExitProxy is a desktop control panel; it does not expose a listening network service. Communication with proxy cores happens over localhost IPC/HTTP only.
+- **Local-first**: GateDock is a desktop control panel; it does not expose a listening network service. Communication with proxy cores happens over localhost IPC/HTTP only.
 - **Tauri capabilities**: the main window is granted only `core:default`, `dialog:default`, and `notification:default`. The unused `fs` and `shell` plugins and their JS packages were removed in v0.11.0 to reduce attack surface.
 - **CSP**: production content security policy uses `default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, with explicit loopback/IPC connect-src. Theme initialization was moved out of inline `<script>` into `src/theme-boot.ts`.
 - **Write safety**: changing the active node or routing rules backs up the SQLite database or config file before writing; unknown high-level fields are preserved; changes are serialized.
@@ -32,6 +32,6 @@ We aim to acknowledge reports within 72 hours and coordinate a fix and disclosur
 ## Out of scope / known limitations
 
 - The app reads third-party SQLite databases and configuration files selected by the user; a maliciously crafted local file could cause parsing errors or degraded UI, though writes are backed up and validated.
-- Standalone mode executes third-party proxy binaries supplied by the user or downloaded from upstream channels. ExitProxy cannot guarantee the behavior of binaries you provide.
+- Standalone mode executes third-party proxy binaries supplied by the user or downloaded from upstream channels. GateDock cannot guarantee the behavior of binaries you provide.
 - Unsigned Windows builds may trigger SmartScreen warnings; verify the SHA-256 checksum and ideally build from source or use a signed release.
 - Local machine compromise (malware with the same user privileges) is outside the threat model.

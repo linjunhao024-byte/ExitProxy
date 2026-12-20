@@ -46,7 +46,7 @@ function sanitizeDiagnosticText(value: string): string {
 function sanitizedReport(report: DiagnosticsReport): string {
   return JSON.stringify(
     {
-      schema: "exitproxy-diagnostics",
+      schema: "gatedock-diagnostics",
       generatedAt: report.generatedAt,
       summary: {
         ok: report.okCount,
@@ -84,7 +84,7 @@ function StatusIcon({ status }: { status: DiagnosticCheck["status"] }) {
 function reportMarkdown(report: DiagnosticsReport): string {
   const generated = new Date(report.generatedAt * 1000).toLocaleString("zh-CN", { hour12: false });
   const lines = [
-    "# ExitProxy 体检报告",
+    "# GateDock 体检报告",
     "",
     `- 生成时间：${generated}`,
     `- 结果统计：通过 ${report.okCount} · 提醒 ${report.warnCount} · 异常 ${report.errorCount} · 信息 ${report.infoCount}`,
@@ -142,7 +142,7 @@ export default function DiagnosticsPanel({ configPath, onClose, onToast, onOpenP
   async function copyReport() {
     if (!report) return;
     const lines = [
-      `ExitProxy 体检报告 ${new Date(report.generatedAt * 1000).toLocaleString("zh-CN", { hour12: false })}`,
+      `GateDock 体检报告 ${new Date(report.generatedAt * 1000).toLocaleString("zh-CN", { hour12: false })}`,
       `通过 ${report.okCount} · 提醒 ${report.warnCount} · 异常 ${report.errorCount} · 信息 ${report.infoCount}`,
       "",
       ...report.checks.map((check) => {

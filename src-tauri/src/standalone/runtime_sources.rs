@@ -480,7 +480,7 @@ mod tests {
 
     fn temp_root(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "exitproxy-runtime-sources-{tag}-{}-{}",
+            "gatedock-runtime-sources-{tag}-{}-{}",
             std::process::id(),
             next_id("test")
         ));
