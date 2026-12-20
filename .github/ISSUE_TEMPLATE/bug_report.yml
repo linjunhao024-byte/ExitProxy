@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a reproducible defect in ExitProxy
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please remove personal paths, node addresses, subscription URLs, and any credentials before posting logs or screenshots.
+        Security vulnerabilities must be reported privately as described in SECURITY.md, not in this form.
+  - type: input
+    id: version
+    attributes:
+      label: ExitProxy version
+      placeholder: v0.11.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 23H2 x64
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Main mode (v2rayN-compatible data)
+        - Standalone mode (sing-box / Mihomo / Xray)
+        - Both / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Click ...\n3. Observe ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics / logs (optional)
+      description: Use the app's "copy sanitized diagnostic pack" if available; otherwise remove personal data manually.

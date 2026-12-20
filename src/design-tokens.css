@@ -1,0 +1,212 @@
+/* design-tokens.css — single source of truth for colour, space, type, radius, motion.
+   Rules: components NEVER hard-code a colour, radius or duration; they reference these vars.
+   Dark theme: <html data-theme="dark"> (or the small auto-switch script in DESIGN-TOKENS.md).
+   Values are oklch with an approximate hex in comments; oklch keeps dark ramps perceptually even. */
+
+:root {
+  /* ── 1. Primitive neutral ramp (hue 260, near-neutral with a cold cast) ───── */
+  --n-0:    oklch(1.000 0.000 260);   /* #ffffff */
+  --n-50:   oklch(0.984 0.002 260);   /* #f7f8fa */
+  --n-100:  oklch(0.968 0.003 260);   /* #f1f2f5 */
+  --n-200:  oklch(0.925 0.005 260);   /* #e4e7ec */
+  --n-300:  oklch(0.868 0.007 260);   /* #d3d7de */
+  --n-400:  oklch(0.760 0.010 260);   /* #b3b9c4 */
+  --n-500:  oklch(0.640 0.012 260);   /* #8d95a3 */
+  --n-600:  oklch(0.520 0.014 260);   /* #6b7280 */
+  --n-700:  oklch(0.400 0.014 260);   /* #4b5563 */
+  --n-800:  oklch(0.290 0.016 260);   /* #323a46 */
+  --n-900:  oklch(0.205 0.018 260);   /* #1f242c */
+  --n-950:  oklch(0.145 0.020 260);   /* #151a21 */
+  --n-1000: oklch(0.000 0.000 0);     /* #000000 */
+
+  /* ── 2. Accent hues ──────────────────────────────────────────────────────── */
+  --blue-500:   oklch(0.5460 0.1724 254.2);  /* #0071e3  primary */
+  --blue-400:   oklch(0.6800 0.1700 254.2);  /* #2997ff  primary on dark */
+  --cyan-500:   oklch(0.6800 0.1300 210.0);  /* #00b4d8  secondary metric */
+  --cyan-400:   oklch(0.7600 0.1300 210.0);  /* #64d2ff */
+  --green-500:  oklch(0.6738 0.1885 145.4);  /* #34d399  ok / growth */
+  --green-400:  oklch(0.7400 0.1900 145.4);  /* #30d158 */
+  --amber-500:  oklch(0.7702 0.1658  71.0);  /* #f2b532  warn */
+  --red-500:    oklch(0.6500 0.2000  25.6);  /* #ff6b6b  error */
+  --red-400:    oklch(0.6300 0.2100  25.6);  /* #ff453a */
+  --violet-500: oklch(0.6500 0.2000 300.0);  /* #bf5af2  optional 5th accent */
+  --violet-400: oklch(0.7200 0.1900 300.0);  /* dark-theme violet */
+
+  /* ── 3. Semantic surface / text (light) ──────────────────────────────────── */
+  --bg:          var(--n-50);
+  --bg-base:     var(--bg);        /* alias used by glass recipes: the surface behind the glass */
+  --surface:     var(--n-0);
+  --surface-2:   var(--n-100);
+  --line:        var(--n-200);
+  --line-strong: var(--n-300);
+  --text:        var(--n-900);
+  /* Light theme metadata text is tuned to stay >= 4.5:1 on --surface and --bg. */
+  --text-dim:    var(--n-700);
+  --text-ter:    oklch(0.520 0.014 260);
+  --text-invert: var(--n-0);
+  --accent:      var(--blue-500);
+  --accent-fg:   var(--n-0);
+  --accent-soft: color-mix(in oklab, var(--blue-500) 10%, transparent);
+
+  /* State family — exactly four in general UI (five only for monitoring walls).
+     Light-theme values are darkened so coloured status text stays >= 4.5:1 on white/bg. */
+  --ok:      oklch(0.520 0.140 150.0);
+  --warn:    oklch(0.540 0.120  65.0);
+  --err:     oklch(0.550 0.190  27.0);
+  --idle:    var(--n-600);
+  --unknown: oklch(0.6500 0.0200 280.0);   /* monitoring only: not grey, not green */
+  --info:    oklch(0.520 0.110 220.0);
+
+  /* ── 4. Radius ───────────────────────────────────────────────────────────── */
+  --r-xs:  4px;
+  --r-sm:  8px;
+  --r-md:  12px;
+  --r-lg:  16px;
+  --r-xl:  20px;   /* hard ceiling in every style */
+  --r-pill: 999px;
+
+  /* ── 5. Space scale (4px base) ───────────────────────────────────────────── */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 24px; --s-6: 32px; --s-7: 48px;  --s-8: 64px;
+
+  /* ── 6. Type scale ──────────────────────────────────────────────────────── */
+  --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Sora", "SF Pro Display", var(--font-ui);
+  --font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+
+  --fs-display: 40px;  --lh-display: 1.1;   --tr-display: -0.02em;
+  --fs-h1:      24px;  --lh-h1:      1.3;
+  --fs-h2:      18px;  --lh-h2:      1.35;
+  --fs-h3:      16px;  --lh-h3:      1.40;
+  --fs-body:    14px;  --lh-body:    1.5;   /* never below 12px for body copy */
+  --fs-sm:      13px;  --lh-sm:      1.45;
+  --fs-meta:    12px;  --lh-meta:    1.4;
+  --fs-micro:   11px;  --lh-micro:   1.35;  /* labels / footnotes only */
+  --num-tracking: -0.03em;                  /* big numbers */
+
+  /* ── 7. Elevation (light only; dark uses gradients, see DESIGN-TOKENS.md) ── */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-2: 0 4px 16px rgba(0, 0, 0, .06);
+  --shadow-3: 0 12px 40px rgba(0, 0, 0, .10);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .12);
+
+  /* ── 8. Glass ────────────────────────────────────────────────────────────── */
+  --glass-blur: 18px;            /* ceiling 30px; text panels stay ≤ 20px */
+  --glass-tint: color-mix(in oklab, var(--n-0) 55%, transparent);
+  --glass-stroke: color-mix(in oklab, var(--n-0) 65%, transparent);
+
+  /* ── 9. Motion ──────────────────────────────────────────────────────────── */
+  --ease-out: cubic-bezier(.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --dur-1: 120ms;   /* hover, toggle */
+  --dur-2: 180ms;   /* popover, filter */
+  --dur-3: 260ms;   /* panel, sheet */
+  --dur-4: 400ms;   /* page-level entrance */
+  --dur-loop: 1200ms;   /* 循环动画（骨架屏/脉冲），不属于交互过渡 */
+
+  /* ── 10. Density ─────────────────────────────────────────────────────────── */
+  --row-h: 38px;          /* table rows: dense 36 / airy 44 */
+  --ctl-h: 32px;          /* button / input: 28 / 32 / 36 */
+  --content-w: 1200px;    /* wide-data pages: 1400px */
+
+  /* ── 11. Z-index ─────────────────────────────────────────────────────────── */
+  --z-base: 0; --z-sticky: 10; --z-dropdown: 100; --z-overlay: 1000;
+  --z-modal: 1100; --z-toast: 1200;
+
+  /* ── 12. Data surfaces: chart / code / scrollbar / disabled / calendar ──── */
+  --chart-1: var(--accent);          /* series order is fixed, never re-shuffled */
+  --chart-2: var(--cyan-500);
+  --chart-3: var(--green-500);
+  --chart-4: var(--amber-500);
+  --chart-5: var(--violet-500);
+  --chart-grid: var(--line);
+  --chart-axis: var(--text-ter);
+
+  --code-bg:      var(--n-100);
+  --code-line:    var(--n-200);
+  --code-text:    var(--n-800);
+  --code-key:     var(--blue-500);
+  --code-str:     var(--green-500);
+  --code-num:     var(--amber-500);
+  --code-kw:      var(--violet-500);
+  --code-comment: var(--n-500);
+
+  --sb-size:        10px;
+  --sb-thumb:       color-mix(in oklab, var(--n-600) 35%, transparent);
+  --sb-thumb-hover: color-mix(in oklab, var(--n-700) 60%, transparent);
+  --sb-track:       transparent;
+
+  --disabled-opacity: .45;
+  --disabled-bg:      var(--n-100);
+  --disabled-text:    var(--n-400);
+  --disabled-line:    var(--n-200);
+
+  --cal-selected-bg: var(--accent);
+  --cal-selected-fg: var(--accent-fg);
+  --cal-today-ring:  var(--accent);
+  --cal-range-bg:    var(--accent-soft);
+  --cal-outside-fg:  var(--text-ter);
+  --cal-weekend-fg:  var(--text-dim);
+
+  color-scheme: light;
+}
+
+/* ── Dark theme ─────────────────────────────────────────────────────────────── */
+:root[data-theme="dark"] {
+  --bg:          var(--n-1000);
+  --surface:     var(--n-900);
+  --surface-2:   oklch(0.269 0.018 260);
+  --line:        color-mix(in oklab, var(--n-0) 10%, transparent);
+  --line-strong: color-mix(in oklab, var(--n-0) 18%, transparent);
+  --text:        oklch(0.985 0.002 260);
+  --text-dim:    oklch(0.708 0.010 260);
+  --text-ter:    oklch(0.620 0.012 260);
+  --text-invert: var(--n-900);
+  --accent:      var(--blue-400);
+  --accent-fg:   var(--n-1000);
+  --accent-soft: color-mix(in oklab, var(--blue-400) 16%, transparent);
+
+  --ok:   var(--green-400);
+  --warn: oklch(0.800 0.160 71.0);
+  --err:  var(--red-400);
+  --idle: oklch(0.620 0.012 260);
+  --info: var(--cyan-400);
+
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-3: none;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .55);
+
+  --glass-tint: color-mix(in oklab, var(--n-1000) 45%, transparent);
+  --glass-stroke: color-mix(in oklab, var(--n-0) 14%, transparent);
+
+  --chart-1: var(--blue-400);
+  --chart-2: var(--cyan-400);
+  --chart-3: var(--green-400);
+  --chart-4: oklch(0.800 0.160 71.0);
+  --chart-5: var(--violet-400);
+  --chart-grid: color-mix(in oklab, var(--n-0) 8%, transparent);
+
+  --code-bg:      oklch(0.185 0.012 260);
+  --code-line:    color-mix(in oklab, var(--n-0) 8%, transparent);
+  --code-text:    oklch(0.930 0.010 260);
+  --code-key:     var(--blue-400);
+  --code-str:     var(--green-400);
+  --code-num:     oklch(0.800 0.160 71.0);
+  --code-kw:      var(--violet-400);
+  --code-comment: oklch(0.600 0.012 260);
+
+  --sb-thumb:       color-mix(in oklab, var(--n-0) 18%, transparent);
+  --sb-thumb-hover: color-mix(in oklab, var(--n-0) 30%, transparent);
+
+  --disabled-bg:   oklch(0.205 0.014 260);
+  --disabled-text: oklch(0.560 0.012 260);
+  --disabled-line: color-mix(in oklab, var(--n-0) 8%, transparent);
+
+  color-scheme: dark;
+}
+
+/* Reduced motion: kill duration tokens so no component needs its own media query */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 1ms; --dur-2: 1ms; --dur-3: 1ms; --dur-4: 1ms; }
+}

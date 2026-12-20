@@ -1,0 +1,31 @@
+# Dependencies / build output
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+release/
+test-bundle/
+
+# Local backups / logs / runtime artifacts
+.backup-*/
+*.log
+*.pid
+*.tmp
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Test artifacts
+tests/visual/artifacts/
+tests/visual/report.json
+tests/.build/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

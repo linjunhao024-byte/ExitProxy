@@ -1,0 +1,115 @@
+# ExitProxy Architecture
+
+> Applies to v0.11.0. ExitProxy is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
+
+## 1. Product shape
+
+ExitProxy is a local desktop console made of two cooperating halves:
+
+```
+┌────────────────────────────────────────────────────────────┐
+│ Frontend (React 18 + TypeScript + Vite + Tailwind)         │
+│  App.tsx / StatusBar.tsx / panels / drawers / preview mock │
+│  theme-boot.ts (outside-CSP inline-free theme init)        │
+└───────────────────────────┬────────────────────────────────┘
+                            │ Tauri IPC (invoke / event)
+┌───────────────────────────▼────────────────────────────────┐
+│ Rust backend (Tauri 2)                                     │
+│  main.rs       dashboard, settings, tray, watcher, probe   │
+│  main_routing* routing CRUD & hit explanation              │
+│  main_backups  unified backup/diff/restore                 │
+│  main_history  optional local SQLite history               │
+│  main_guard    optional health guard / failover            │
+│  main_probe    node delay & URL probe                      │
+│  standalone/   sing-box / Mihomo / Xray runtime & takeover │
+└───────────┬───────────────────────┬────────────────────────┘
+            │ read-only / guarded   │ child processes & local HTTP
+┌───────────▼────────────┐  ┌───────▼─────────────────────────┐
+│ v2rayN 7.x data (main) │  │ Standalone storage & cores      │
+│ guiConfigs/guiNDB.db   │  │ %APPDATA%/com.exitproxy.desktop │
+│ guiConfigs/guiNConfig  │  │  /standalone/{runtime,rulesets} │
+└────────────────────────┘  └─────────────────────────────────┘
+```
+
+The application window is a Tauri WebView. Closing the window hides it to the system tray; the Rust process keeps tray, watcher, optional history recorder, optional guard, and optional standalone updater threads alive.
+
+## 2. Modes
+
+### 2.1 Main mode (v2rayN-compatible)
+
+- Reads `guiConfigs/guiNDB.db` through SQLite read-only connections (`SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NO_MUTEX`) and `guiNConfig.json`.
+- Displays active profile, protocol/endpoint, local inbound port, TUN/system-proxy state, route status, logs, and process/port state.
+- All writes (switch active node, routing rule changes) go through backup-first helpers and are serialized by `SWITCH_NODE_LOCK`.
+- `v2rayN.exe` remains the proxy runtime in this mode; ExitProxy is a control panel, not a replacement binary in main mode.
+
+### 2.2 Standalone mode
+
+- Independent data root: `%APPDATA%\com.exitproxy.desktop\standalone\`.
+- Generates configurations for sing-box, Mihomo, and Xray; validates them before launch; starts/stops/restarts cores; talks to the local Clash API for live connections, groups, and traffic.
+- Supports isolated operation (default `127.0.0.1:20808` + Clash API `20814`, system proxy/TUN untouched) and explicit takeover (`10808`/`10814`, TUN/system proxy, with `takeover-backup.json` rollback).
+- Copies required binaries/rulesets from a user-supplied v2rayN installation or standalone source directory at import/prepare time. The source repository does not ship those binaries.
+
+## 3. Frontend structure
+
+- `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry.
+- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.11.0` version chip.
+- Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs and controller), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
+- Pure logic modules: `node-groups.ts`, `node-filter.ts`, `node-prefs.ts`, `connections.ts`, `guard.ts`, `history-insights.ts`, `theme-pref.ts`, `routing-*`.
+- `src/preview-mock.ts`: deterministic browser preview data (`?preview=1`), no real config access.
+- `src/theme-boot.ts`: external module imported before React so strict production CSP (`script-src 'self'`) does not block theme initialization.
+
+## 4. Rust backend structure
+
+| Module | Responsibility |
+| --- | --- |
+| `src-tauri/src/main.rs` | App setup, IPC commands, settings, DB snapshot, dashboard, tray, window state, config watcher, health monitor, lightweight traffic snapshot, native Win32 process/adapter checks, legacy app-data migration |
+| `main_probe.rs` | Node delay tests and URL probing through temporary core processes |
+| `main_routing.rs` / `main_routing_diag.rs` | Routing rule CRUD, ordering/toggling, backup-before-write, hit-chain diagnosis and rule lints |
+| `main_backups.rs` | Unified backup listing, JSON field diff, SQLite table diff, guarded restore |
+| `main_history.rs` | Optional local SQLite history recorder, retention cleanup, aggregation |
+| `main_guard.rs` | Optional background health guard, failover ordering, maintenance window, rollback |
+| `standalone/mod.rs` | Standalone models, store, paths |
+| `standalone/config.rs` | sing-box / Xray / Mihomo config generation and validation |
+| `standalone/parser.rs` | Share-link, subscription, Clash YAML parse/import/export |
+| `standalone/runtime.rs` | Core lifecycle, status view, Clash API, runtime snapshots/backups |
+| `standalone/takeover.rs` | System proxy and takeover/rollback |
+| `standalone/commands.rs` | Standalone Tauri commands and update scheduling |
+| `standalone/selftest.rs` | `--self-test` end-to-end checks |
+| `main_tests.rs`, `standalone/tests.rs` | Rust unit/integration tests |
+
+## 5. Data and storage layout
+
+All application-owned state lives under the Tauri app config directory:
+
+- Windows: `%APPDATA%\com.exitproxy.desktop\`
+- Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/runtime/`, `standalone/rulesets/`, window state.
+- v0.11.0 migrates an existing `%APPDATA%\com.v2rayn.webui` directory on first launch if the new directory is absent/empty; the legacy directory is left untouched for rollback.
+- v2rayN data directory is selected by the user and is never copied wholesale into the app data root in main mode.
+
+## 6. Process, thread, and polling model
+
+- Config watcher thread: polls three file metadata signatures; 450 ms when the main window is visible, 1800 ms when hidden to tray; debounce 350 ms before emitting `config-changed`.
+- Health monitor thread: every 45 s refreshes tray status and checks v2rayN/port/TUN/system proxy issues; only notifies on state changes.
+- Guard thread: exits/idles when disabled; when enabled probes on the configured interval.
+- History recorder: disabled by default; when enabled records samples in a 30 s bucket cadence.
+- Frontend: only visible-panel timers run; `document.visibilityState !== "visible"` skips refresh; `TrafficStrip` uses lightweight backend polling without connection details.
+- System checks (`is_process_running`, `is_tun_adapter_present`) use Windows Toolhelp / IP Helper APIs directly instead of spawning `tasklist.exe` / `ipconfig.exe`.
+
+## 7. Security boundaries
+
+- Tauri capabilities allow only `core:default`, `dialog:default`, `notification:default` for the main window; `fs` and `shell` plugins are not included.
+- Production CSP: `default-src 'self'`, `script-src 'self'`, explicit `connect-src` for Tauri IPC and loopback, `object-src 'none'`, `frame-ancestors 'none'`.
+- All frontend input reaching SQL is parameterized or read-only; route edits back up SQLite/config files first.
+- See [SECURITY.md](../SECURITY.md) for reporting and threat-model details.
+
+## 8. Platform abstraction boundary (for future macOS / Android)
+
+Today Windows-specific logic is concentrated in `main.rs` (process/adapter probes, registry autostart, window/single-instance, TUN/system proxy), `main_guard.rs` (tray notifications), and `standalone/takeover.rs`/`runtime.rs` (system proxy registry, TUN adapter naming, PowerShell helper calls). A cross-platform refactor should introduce traits/modules such as:
+
+- `platform::process` (running by name, graceful close),
+- `platform::network` (adapter presence, local port probe, system proxy get/set),
+- `platform::autostart`,
+- `platform::elevation` (UAC / polkit / Android VPN consent),
+- `runtime::launcher` (binary locations, permissions, TUN wiring).
+
+The React UI and pure TS logic are already platform-neutral. See [CROSS-PLATFORM.md](CROSS-PLATFORM.md).

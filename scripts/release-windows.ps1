@@ -1,0 +1,112 @@
+param(
+  [switch]$SkipInstall,
+  [switch]$SkipTests,
+  [switch]$Sign,
+  [string]$OutDir = "release"
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+Push-Location -LiteralPath $root
+try {
+  $package = Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json
+  $version = [string]$package.version
+  if ([string]::IsNullOrWhiteSpace($version)) { throw "package.json version is empty" }
+
+  if (-not $SkipInstall) {
+    npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE" }
+  }
+
+  if (-not $SkipTests) {
+    npm run test:unit
+    if ($LASTEXITCODE -ne 0) { throw "frontend unit tests failed with exit code $LASTEXITCODE" }
+    python scripts/check-design.py index.html src/index.css
+    if ($LASTEXITCODE -ne 0) { throw "design guard check failed with exit code $LASTEXITCODE" }
+  }
+
+  npm run build
+  if ($LASTEXITCODE -ne 0) { throw "frontend build failed with exit code $LASTEXITCODE" }
+
+  Push-Location -LiteralPath "src-tauri"
+  try {
+    if (-not $SkipTests) {
+      cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
+      if ($LASTEXITCODE -ne 0) { throw "cargo test failed with exit code $LASTEXITCODE" }
+    }
+    cargo build --release --features tauri/custom-protocol --locked
+    if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
+  } finally {
+    Pop-Location
+  }
+
+  $exe = Join-Path $root "src-tauri\target\release\exitproxy.exe"
+  if (-not (Test-Path -LiteralPath $exe)) { throw "Missing release binary: $exe" }
+  $outPath = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $root $OutDir }
+  if (-not (Test-Path -LiteralPath $outPath)) { New-Item -ItemType Directory -Path $outPath -Force | Out-Null }
+  $artifact = Join-Path $outPath "ExitProxy-v$version-windows-x64.exe"
+  Copy-Item -LiteralPath $exe -Destination $artifact -Force
+
+  if ($Sign) {
+    $thumbprint = $env:EXITPROXY_SIGN_CERT_THUMBPRINT
+    if ([string]::IsNullOrWhiteSpace($thumbprint)) {
+      throw "Sign requested but EXITPROXY_SIGN_CERT_THUMBPRINT is not set"
+    }
+    $signtool = $env:EXITPROXY_SIGNTOOL
+    if ([string]::IsNullOrWhiteSpace($signtool)) {
+      $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
+      if ($cmd) { $signtool = $cmd.Source }
+    }
+    if ([string]::IsNullOrWhiteSpace($signtool)) {
+      $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+      if (Test-Path -LiteralPath $kits) {
+        $candidate = Get-ChildItem -LiteralPath $kits -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+          Where-Object { $_.FullName -match "x64" } |
+          Sort-Object FullName -Descending |
+          Select-Object -First 1
+        if ($candidate) { $signtool = $candidate.FullName }
+      }
+    }
+    if ([string]::IsNullOrWhiteSpace($signtool)) { throw "signtool.exe not found; install Windows SDK or set EXITPROXY_SIGNTOOL" }
+    $timestamp = if ([string]::IsNullOrWhiteSpace($env:EXITPROXY_SIGN_TIMESTAMP_URL)) {
+      "http://timestamp.digicert.com"
+    } else {
+      $env:EXITPROXY_SIGN_TIMESTAMP_URL
+    }
+    & $signtool sign /sha1 $thumbprint /fd sha256 /tr $timestamp /td sha256 "$artifact"
+    if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
+    $check = Get-AuthenticodeSignature -LiteralPath $artifact
+    if ($check.Status -ne "Valid") { throw "Signature validation failed: $($check.Status)" }
+    Write-Output "Signature status: $($check.Status)"
+  } else {
+    Write-Output "Signing skipped; artifact is unsigned."
+  }
+
+  $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+  $sums = Join-Path $outPath "SHA256SUMS.txt"
+  [IO.File]::WriteAllText($sums, "$hash  $(Split-Path -Leaf $artifact)`n", (New-Object Text.UTF8Encoding($false)))
+
+  $result = [ordered]@{
+    version = $version
+    artifact = $artifact
+    bytes = (Get-Item -LiteralPath $artifact).Length
+    sha256 = $hash
+    signed = [bool]$Sign
+    checksums = $sums
+  }
+  if ($env:BG_SPOOL -and $env:BG_TASK_ID) {
+    $verdict = [ordered]@{
+      stage = if ($env:BG_STAGE) { $env:BG_STAGE } else { "release" }
+      verdict = "pass"
+      reason = "release artifact built"
+      metrics = $result
+    }
+    $json = $verdict | ConvertTo-Json -Depth 5
+    [IO.File]::WriteAllText((Join-Path $env:BG_SPOOL "$($env:BG_TASK_ID).verdict.json"), $json, (New-Object Text.UTF8Encoding($false)))
+  }
+  Write-Output ($result | ConvertTo-Json -Depth 4)
+} catch {
+  Write-Error $_
+  exit 1
+} finally {
+  Pop-Location
+}

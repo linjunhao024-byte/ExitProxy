@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Frontend unit tests
+        run: npm run test:unit
+
+      - name: Frontend type check and build
+        run: npm run build
+
+      - name: Design guard check
+        run: python scripts/check-design.py index.html src/index.css
+
+      - name: Release hygiene check
+        shell: pwsh
+        run: ./scripts/check-release.ps1
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
+
+      - name: Rust release build smoke test
+        working-directory: src-tauri
+        run: cargo build --release --features tauri/custom-protocol --locked

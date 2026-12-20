@@ -1,0 +1,125 @@
+# ExitProxy
+
+一个面向 Windows 的本地代理节点、订阅与运行状态桌面控制台，使用 **Tauri 2 + Rust + React + TypeScript + Vite** 构建。兼容读取 v2rayN 7.x 的本地数据目录，并提供独立内核（sing-box / Mihomo / Xray）导入、接管与回滚能力。
+
+当前版本：**v0.11.0**
+
+> **非官方关联声明**  
+> ExitProxy 是独立开源项目，与 v2rayN、sing-box、Mihomo、Xray 等项目的官方团队、维护者或公司**没有隶属、合作、赞助或背书关系**。项目名称、界面与文档中出现的第三方名称仅用于说明兼容目标或协议/数据格式；相关商标与版权归各自权利人所有。  
+> 本项目不随源码分发上述第三方二进制程序；如需在独立内核模式中使用 sing-box / Mihomo / Xray，请从官方渠道获取并遵守各自许可证。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md)。
+
+## 亮点
+
+- **主模式兼容 v2rayN 数据**：只读 `guiConfigs/guiNDB.db` 与 `guiNConfig.json`，展示节点、活动节点、代理端口、TUN、系统代理和路由状态；所有写操作（切换节点、编辑/移动/启停/删除路由规则）先自动备份，保留未知高级字段。
+- **独立内核模式**：直接驱动 sing-box（主力）、Mihomo / Clash Meta（Clash 融合）与 Xray（适配器），支持 VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC v5 / AnyTLS；支持策略组、规则提供者、订阅导入、正式接管与一键回滚。
+- **诊断与运维**：一键体检 2.0（健康分级、P0/P1 优先处理清单、脱敏诊断包）、路由命中解释链、规则冲突体检、可选健康守护（维护窗口 / 自动回退 / 一键回滚）、活动连接聚合与批量处置、统一备份与恢复中心。
+- **统计与趋势**：实时流量双曲线（60s / 5min）、轻量流量条轮询、可选本地 SQLite 历史统计（延迟与核心可用率、故障时间线、CSV/JSON 导出与可复制简报）。
+- **桌面体验**：深色 / 浅色 / 跟随系统三态主题；关闭窗口最小化到托盘；`Ctrl+Alt+V` 全局呼出；`Ctrl+K` 快捷命令面板；节点列表卡片/紧凑双密度与虚拟滚动；窄屏布局与键盘可访问性。
+- **安全基线**：严格 CSP、最小 Tauri 权限集（仅 dialog / notification / core）、移除未使用的 fs/shell 插件、进程与网卡探测改为原生 Win32 API、发布校验和与可选代码签名流程。
+
+## 文档导航
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 产品架构、模块划分、数据流、存储布局与跨平台抽象边界 |
+| [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md) | 是否内嵌 / 集成 v2rayN 的方案对比与推荐路线 |
+| [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md) | macOS / Android 可行性、阻塞点与分阶段路线 |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | v0.11.0 性能与资源占用优化说明及后续挖掘方向 |
+| [docs/RELEASE.md](docs/RELEASE.md) | 本地发布、CI 工作流、校验和、代码签名流程 |
+| [SECURITY.md](SECURITY.md) | 安全策略、威胁模型、权限与漏洞上报 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 开发环境、提交规范与 PR 要求 |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 第三方组件与上游项目许可说明 |
+
+## 功能概览
+
+### 主模式（兼容 v2rayN 数据目录）
+
+- **节点总览**：读取 `guiConfigs/guiNDB.db` 与 `guiNConfig.json`；活动节点主卡、运行/同步状态、统计卡、流量趋势；支持切换数据目录。
+- **节点管理**：搜索语法（`delay<150`、`proto:`、`group:`、`fav:1`、`port:`、`addr:` 等）与最多 12 个保存预设；按订阅分组 / 平铺；卡片 / 紧凑表格双密度；节点数 ≥ 120 自动虚拟滚动；多选、批量测速（并发 1–8、可停止）、批量收藏、节点详情抽屉（概览 / 测速 / 配置）。
+- **特定网址响应与批测**：通过当前节点测试指定网址的 HTTP 状态、总耗时与 TTFB，支持全部节点并发批测、进度、停止、排序与复制。
+- **路由与直连**：查看启用路由；添加本地直连规则；上移/下移、启用/禁用、编辑（带修改对比）；路由命中诊断（目标 → 命中规则 → 最终出口链路）；重复/冲突/可达性规则体检。
+- **活动连接**：通过 Clash API 读取实时连接；按域名/IP/进程/规则/链路筛选；列表 / 按域名 / 按进程 / 按链路聚合；Top 排行；单条关闭、批量关闭（二次确认）、批量复制与跳转路由诊断；暂停 / 继续自动刷新。
+- **历史统计（可选）**：默认关闭且不建库；手动开启后在本机写入 SQLite，支持 3/7/14/30 天保留期、24h/7d 窗口、节点筛选、故障时间线、CSV/JSON 导出与可复制简报。
+- **健康守护（可选，默认关闭）**：周期探测当前节点，达到阈值后按备用顺序探测并切换；支持维护窗口、冷却、事件记录、托盘与前端通知、一键回滚上次自动切换；切换全程串行化并先备份。
+- **备份与恢复中心**：统一查看主模式与独立内核备份、JSON 字段差异、SQLite 表差异与接管快照；恢复前自动另存当前文件；主模式恢复时优雅关闭并在完成后重启 v2rayN。
+- **诊断与日志**：一键体检、运行日志搜索/级别筛选/暂停滚动/打开目录；导出 Markdown / JSON 报告到下载目录。
+- **托盘与快捷键**：托盘菜单显示当前节点与运行状态，支持体检、重启 v2rayN（需确认）、开机自启（并最小化）、刷新；`Ctrl+Alt+V` 呼出/隐藏主窗口；单实例运行与窗口位置/尺寸记忆。
+
+### 独立内核模式（sing-box × Mihomo × Xray）
+
+- **隔离运行**：默认使用 `127.0.0.1:20808`（HTTP/SOCKS 混合）与 `127.0.0.1:20814`（Clash API），TUN 与系统代理关闭，不触碰 v2rayN 的 10808/10814、TUN 和系统代理。
+- **独立存储**：`%APPDATA%\com.exitproxy.desktop\standalone` 保存 `store.json`、`runtime/` 与 `rulesets/`；从 v2rayN 只读导入节点、路由、DNS/TUN 偏好与订阅，并把内核与规则集复制到独立目录。
+- **完整管理**：节点 CRUD 与分享链接解析；Clash YAML / Base64 订阅；路由规则 CRUD 与排序启停；DNS（直连 / 远程 / Bootstrap / FakeIP）；TUN 模式；Mihomo 策略组与 `file` / `http` 规则提供者；策略组批量测速；隔离配置校验与实机自测。
+- **正式接管与回滚**：校验通过后备份原独立配置与系统代理，优雅关闭 v2rayN，切换到 10808/10814 并启用 TUN / 系统代理；失败自动恢复；支持一键回滚到隔离模式。TUN 自动路由排除 `100.64.0.0/10`，避免劫持 Tailscale 管理流量。
+- **内置自测**：`ExitProxy.exe --self-test <工作目录>` 校验 Clash 配置解析、YAML 订阅、三内核配置检查与 Mihomo 实机 API/链路/规则提供者；设置 `EXITPROXY_TUN_SMOKE=1` 可追加真实 TUN 烟测（兼容旧变量 `V2UI_TUN_SMOKE`）。
+
+## 浏览器预览与视觉回归
+
+前端内置样例数据预览模式：未运行在 Tauri 中或 URL 带 `?preview=1` 时，会自动注入样例 IPC 数据，不读写真实 v2rayN 配置；顶栏显示“样例预览”。支持 `?theme=light` / `?theme=dark` 与 `&nodes=260`。
+
+```powershell
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173
+# http://127.0.0.1:4173/?preview=1
+# http://127.0.0.1:4173/?preview=1&theme=light
+# http://127.0.0.1:4173/?preview=1&nodes=260
+
+npm run test:unit                 # Node 测试运行器（17 项前端纯逻辑用例）
+npm run test:visual               # 与 tests/visual/baseline 逐像素对比（10 张）
+npm run test:visual -- --update   # 重建视觉基线
+```
+
+视觉回归使用 `playwright-core`（不随包下载浏览器）；首次需执行 `npx playwright-core install chromium-headless-shell`，或用 `EXITPROXY_CHROME`（兼容旧变量 `V2UI_CHROME`）指定 Chromium/Chrome。失败时实际截图与差异图写入 `tests/visual/artifacts/`，报告写入 `tests/visual/report.json`（均已在 `.gitignore` 中排除）。
+
+## 数据与安全
+
+- **数据目录**：v0.11.0 起应用标识为 `com.exitproxy.desktop`，默认配置目录为 `%APPDATA%\com.exitproxy.desktop`。首次启动若检测到旧目录 `%APPDATA%\com.v2rayn.webui` 且新目录为空，会自动复制旧设置、历史、守护与独立内核数据（旧目录保留用于回退）。
+- **写前备份**：所有写操作先备份目标数据库/配置文件，主模式备份名为 `*.bak-webui-<时间戳>`（同目录）；独立内核 `store.json` 写入前生成时间戳备份；正式接管保存 `takeover-backup.json`。
+- **数据不出本机**：历史统计与健康守护默认关闭；开启后仅写入本机应用配置目录，不上传任何数据。测速结果默认仅在内存中，只有开启历史统计后才记录采样。
+- **不杀进程**：重启 v2rayN 使用正常关闭主窗口流程（`CloseMainWindow`），超时取消，不强杀。
+- **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ExitProxy`，值为 `"<当前 exe 路径>" --minimized`；升级时会自动清理旧键 `V2rayN-WebUI`。可在顶栏或托盘菜单关闭。
+- **权限与 CSP**：Tauri capability 仅授权 `core:default`、`dialog:default`、`notification:default`；未使用 `fs` / `shell` 插件已移除；生产 CSP 禁止内联脚本与 `object-src`，主题初始化已外置为 `src/theme-boot.ts`。
+- **发布安全**：CI 执行类型检查、单测、设计与构建检查、Rust 测试；发布产物生成 `SHA256SUMS`，支持通过证书密钥对 exe 进行 Authenticode 签名（未配置证书时构建为未签名，见 [docs/RELEASE.md](docs/RELEASE.md)）。
+
+## 开发与构建
+
+环境要求：Windows 10/11、Node.js 20+、Rust stable、MSVC 构建工具；Tauri 2 需要 WebView2 Runtime。
+
+```powershell
+npm ci
+npm run build
+
+# 仅构建 Rust release（须启用 custom-protocol 以嵌入 dist 前端资源）
+Set-Location src-tauri
+cargo build --release --features tauri/custom-protocol
+
+# Rust 测试
+cargo test --release --features tauri/custom-protocol -- --test-threads=1
+
+# 本地一键发布（构建前端、Rust 测试、release 构建、校验和）
+pwsh -File scripts/release-windows.ps1
+```
+
+- 构建产物：`src-tauri/target/release/exitproxy.exe`；发布脚本会复制为 `release/ExitProxy-v<version>-windows-x64.exe` 并写入 `release/SHA256SUMS.txt`。
+- 低内存环境可设置 `CARGO_BUILD_JOBS=1`。
+- 部分旧数据库集成测试需要真实 v2rayN 7.x 数据副本，可通过环境变量 `EXITPROXY_TEST_V2RAYN_DIR` 指定，未设置时相关用例自动跳过；测试可复现性工作另行推进。
+
+## 集成 v2rayN 的说明
+
+当前建议**不内嵌完整 v2rayN**，保持“外部可选依赖 + 只读数据兼容 + 独立内核运行时”的结构：
+
+1. 主模式继续兼容 v2rayN 7.x 数据目录，v2rayN 作为可选外部伙伴程序；
+2. 独立模式逐步演进为自行管理 sing-box / Mihomo / Xray 二进制与校验，减少对 v2rayN 安装目录的复制依赖；
+3. 不把 v2rayN（C# / .NET 桌面程序，GPL-3.0）作为库或内置组件打包进本项目——这会引入许可证分发义务、版本耦合、额外体积/攻击面与更新责任。
+
+完整方案对比、许可证与工程取舍见 [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md)。
+
+## 跨平台可能性
+
+当前 v0.11.0 是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用。macOS 可通过 Tauri 2 桌面端 + 平台适配层实现；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+
+## 贡献与许可
+
+- 欢迎提交 Issue 与 Pull Request；提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [SECURITY.md](SECURITY.md)。
+- 本项目以 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布，完整条款见 [LICENSE](LICENSE)。Copyright (C) 2026 ExitProxy contributors。
+- 第三方组件、上游项目与许可证说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
