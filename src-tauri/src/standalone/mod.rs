@@ -26,6 +26,7 @@ mod commands;
 mod config;
 mod parser;
 mod runtime;
+mod runtime_sources;
 mod selftest;
 mod takeover;
 #[cfg(test)]
@@ -35,6 +36,7 @@ pub use commands::*;
 use config::*;
 use parser::*;
 pub use runtime::*;
+pub use runtime_sources::*;
 pub use selftest::run_self_test;
 use takeover::*;
 

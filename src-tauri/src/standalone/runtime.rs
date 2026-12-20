@@ -264,6 +264,7 @@ pub struct StandaloneView {
     pub config_ok: Option<bool>,
     pub config_message: String,
     pub assets: StandaloneAssets,
+    pub runtime_sources: Vec<RuntimeSourceView>,
     pub warnings: Vec<String>,
 }
 
@@ -474,6 +475,7 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
         config_ok,
         config_message,
         assets,
+        runtime_sources: runtime_sources::build_runtime_sources_view(root),
         warnings,
     })
 }

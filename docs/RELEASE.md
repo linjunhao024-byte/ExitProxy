@@ -4,7 +4,7 @@ ExitProxy releases are built from a clean Git checkout on Windows x64. The repos
 
 ## 1. Local release
 
-Prerequisites: Windows 10/11, Node.js 20+, Rust stable, MSVC build tools, WebView2 Runtime (development machine). In low-memory environments set `CARGO_BUILD_JOBS=1`.
+Prerequisites: Windows 10/11, Node.js `22.23.2` (`.nvmrc`), Rust `1.97.1` (`rust-toolchain.toml`), MSVC build tools, WebView2 Runtime (development machine). Dependencies are locked by `package-lock.json` and `src-tauri/Cargo.lock`; use `npm ci` and `cargo ... --locked`. In low-memory environments set `CARGO_BUILD_JOBS=1`.
 
 ```powershell
 pwsh -File scripts/release-windows.ps1
@@ -19,13 +19,35 @@ The script performs:
 5. `cargo build --release --features tauri/custom-protocol --locked`
 6. Copies `src-tauri/target/release/exitproxy.exe` to `release/ExitProxy-v<version>-windows-x64.exe`
 7. Writes `release/SHA256SUMS.txt`
+8. Writes `release/sbom.cdx.json` (CycloneDX 1.5 dependency SBOM)
+
+Test reproducibility: before running Rust tests, generate the synthetic v2rayN fixture and point `EXITPROXY_TEST_V2RAYN_DIR` at it:
+
+```powershell
+python scripts/make-v2rayn-fixture.py "$env:TEMP\v2rayN-fixture"
+$env:EXITPROXY_TEST_V2RAYN_DIR = "$env:TEMP\v2rayN-fixture"
+```
 
 Optional code signing: set `EXITPROXY_SIGN_CERT_THUMBPRINT` (and optionally `EXITPROXY_SIGN_TIMESTAMP_URL`) and run the script with `-Sign`. It uses `signtool.exe` from the Windows SDK; without a certificate the output is unsigned and the build log states so. Never commit certificates, PFX files, passwords, or tokens.
 
 ## 2. GitHub Actions
 
-- `.github/workflows/ci.yml`: runs on push and pull request — frontend type check/build, unit tests, design-guard check (`scripts/check-design.py`), Rust tests (`cargo test --release --features tauri/custom-protocol`), and a release build smoke test.
-- `.github/workflows/release.yml`: triggered by pushing a tag `v*` (for example `v0.11.0`) — builds the Windows release exe, optionally signs it when repository secrets are configured, generates `SHA256SUMS.txt`, uploads workflow artifacts, and creates a GitHub Release with the exe and checksum file.
+- `.github/workflows/ci.yml`: runs on push and pull request — frontend type check/build, unit tests, design-guard check (`scripts/check-design.py`), release hygiene check, SBOM generation, synthetic v2rayN fixture generation, Rust tests (`cargo test --release --features tauri/custom-protocol --locked`), and a release build smoke test. A separate report-only `dependency-audit` job runs `npm audit --audit-level=high` and `cargo audit` (`rustsec/audit-check`) so upstream advisories are visible without blocking unrelated builds.
+- `.github/workflows/release.yml`: triggered by pushing a tag `v*` (for example `v0.11.0`) — builds the Windows release exe, optionally signs it when repository secrets are configured, generates `SHA256SUMS.txt` and `sbom.cdx.json`, uploads workflow artifacts, and creates a GitHub Release with the exe, checksum file and SBOM.
+- Toolchains: Node version comes from `.nvmrc` (`22.23.2`), Rust version from `rust-toolchain.toml` (`1.97.1`); both workflows use the same pinned versions. Python `3.12` runs fixture/SBOM generation and design checks.
+
+## 2.1 Unsigned release and SmartScreen guidance
+
+Public builds are **unsigned** unless signing secrets are configured. There is no Authenticode signature in the default release workflow, so Windows SmartScreen may show "Windows protected your PC" or "Unknown publisher". This is normal for a new unsigned open-source publisher and is not a malware verdict.
+
+- Download only from this repository's GitHub Releases (or build from source).
+- Verify SHA-256 against the attached `SHA256SUMS.txt` before running:
+  ```powershell
+  certutil -hashfile .\ExitProxy-v0.11.0-windows-x64.exe SHA256
+  ```
+- If the hash matches, the SmartScreen prompt can be bypassed via "More info → Run anyway" only after verifying provenance; mismatches must be treated as tampered and reported.
+- Do not redistribute repacked binaries from third-party mirrors. Maintainers should publish release notes stating that the build is unsigned when no certificate is configured.
+- The release workflow already consumes `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`, `WINDOWS_CERT_THUMBPRINT`, and optional `WINDOWS_TIMESTAMP_URL`; configuring them enables signing without code changes.
 
 ### Signing secrets (optional)
 

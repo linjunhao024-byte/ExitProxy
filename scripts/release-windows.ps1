@@ -85,6 +85,10 @@ try {
   $sums = Join-Path $outPath "SHA256SUMS.txt"
   [IO.File]::WriteAllText($sums, "$hash  $(Split-Path -Leaf $artifact)`n", (New-Object Text.UTF8Encoding($false)))
 
+  $sbom = Join-Path $outPath "sbom.cdx.json"
+  python scripts/generate-sbom.py --output $sbom
+  if ($LASTEXITCODE -ne 0) { throw "SBOM generation failed with exit code $LASTEXITCODE" }
+
   $result = [ordered]@{
     version = $version
     artifact = $artifact
@@ -92,6 +96,7 @@ try {
     sha256 = $hash
     signed = [bool]$Sign
     checksums = $sums
+    sbom = $sbom
   }
   if ($env:BG_SPOOL -and $env:BG_TASK_ID) {
     $verdict = [ordered]@{

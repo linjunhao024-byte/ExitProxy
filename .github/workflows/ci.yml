@@ -18,11 +18,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
@@ -50,10 +52,55 @@ jobs:
         shell: pwsh
         run: ./scripts/check-release.ps1
 
+      - name: Generate SBOM
+        run: python scripts/generate-sbom.py --output release/sbom.cdx.json
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExitProxy-sbom
+          path: release/sbom.cdx.json
+
+      - name: Generate privacy-safe v2rayN test fixture
+        run: python scripts/make-v2rayn-fixture.py "${{ runner.temp }}/v2rayN-fixture"
+
       - name: Rust tests
         working-directory: src-tauri
+        env:
+          EXITPROXY_TEST_V2RAYN_DIR: ${{ runner.temp }}/v2rayN-fixture
         run: cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
 
       - name: Rust release build smoke test
         working-directory: src-tauri
         run: cargo build --release --features tauri/custom-protocol --locked
+
+  dependency-audit:
+    # Report-only gate: results are uploaded for review and do not block a release
+    # when an upstream advisory has no patched version yet.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+
+      - name: npm audit
+        run: npm audit --audit-level=high
+
+      - name: cargo audit
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: src-tauri

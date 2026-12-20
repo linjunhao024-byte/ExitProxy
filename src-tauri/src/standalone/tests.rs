@@ -51,14 +51,18 @@
         assert!(text.contains("\"action\": \"reject\""));
         assert!(text.contains("tailscaled.exe"));
         assert!(!text.contains("mldsa65_verify"));
-        check_with_real_singbox(&dir, &text).expect("isolated sing-box config check");
+        if real_root().join("bin").join("sing_box").join("sing-box.exe").is_file() {
+            check_with_real_singbox(&dir, &text).expect("isolated sing-box config check");
+        }
         let mut tun_store = store.clone();
         tun_store.tun.enabled = true;
         tun_store.tun.interface_name = "v2ui_test_tun".into();
         let (tun_cfg, _) = build_singbox_config(&tun_store, &dir).expect("tun config");
         let tun_text = serde_json::to_string_pretty(&tun_cfg).unwrap();
         assert!(tun_text.contains("v2ui_test_tun"));
-        check_with_real_singbox(&dir, &tun_text).expect("tun sing-box config check");
+        if real_root().join("bin").join("sing_box").join("sing-box.exe").is_file() {
+            check_with_real_singbox(&dir, &tun_text).expect("tun sing-box config check");
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 

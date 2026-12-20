@@ -471,7 +471,7 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// v0.11 起应用标识由 com.v2rayn.webui 改为 com.exitproxy.desktop。
+/// v0.11 起应用标识由 com.v2rayn.webui 改为 com.exitproxy.app（避免 `.desktop` 结尾目录在 Windows 上触发 WebView2 初始化崩溃）。
 /// 首次启动时把旧目录中的设置、历史、守护与独立模式数据复制到新目录；旧目录保留用于回退。
 fn migrate_legacy_app_data(app: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
@@ -585,6 +585,75 @@ fn apply_window_state(app: &tauri::AppHandle) {
     }
 }
 
+/// 通过 Toolhelp + QueryFullProcessImageName 原生读取正在运行进程的完整路径，
+/// 避免为了探测 v2rayN 目录而每次拉起 PowerShell 子进程。
+#[cfg(target_os = "windows")]
+fn running_process_path(image_name: &str) -> Option<PathBuf> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = None;
+        let mut has_entry = Process32FirstW(snapshot, &mut entry) != 0;
+        while has_entry {
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
+            if let Ok(name) = String::from_utf16(&entry.szExeFile[..len]) {
+                if name.eq_ignore_ascii_case(image_name) {
+                    let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, entry.th32ProcessID);
+                    if !process.is_null() {
+                        let mut buf = [0u16; 32768];
+                        let mut size = buf.len() as u32;
+                        if QueryFullProcessImageNameW(
+                            process,
+                            PROCESS_NAME_WIN32,
+                            buf.as_mut_ptr(),
+                            &mut size,
+                        ) != 0
+                        {
+                            found = Some(PathBuf::from(String::from_utf16_lossy(&buf[..size as usize])));
+                        }
+                        CloseHandle(process);
+                    }
+                    if found.is_some() {
+                        break;
+                    }
+                }
+            }
+            has_entry = Process32NextW(snapshot, &mut entry) != 0;
+        }
+        CloseHandle(snapshot);
+        found
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn running_v2rayn_dir() -> Option<PathBuf> {
+    let exe = running_process_path("v2rayN.exe")?;
+    let root = exe.parent()?.to_path_buf();
+    if has_v2rayn_data(&root) {
+        Some(root)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
 fn running_v2rayn_dir() -> Option<PathBuf> {
     let mut cmd = Command::new("powershell.exe");
     hide_window(&mut cmd);
@@ -2469,38 +2538,134 @@ fn windows_system_proxy_enabled() -> Option<bool> {
     None
 }
 
-fn collect_health_issues(root: &Path) -> Vec<String> {
-    let gui = match read_gui_config(root) {
-        Ok(value) => value,
-        Err(_) => return vec!["无法读取 v2rayN 配置（guiNConfig.json）".to_string()],
-    };
-    let port = gui
-        .get("Inbound")
-        .and_then(|v| v.as_array())
-        .and_then(|a| a.first())
-        .map(|i| value_i64(i.get("LocalPort")) as u16)
-        .filter(|p| *p > 0)
-        .unwrap_or(10808);
-    let tun = value_bool(gui.get("EnableTun"));
-    let sys_proxy_type = value_i64(gui.get("SysProxyType"));
+#[derive(Default)]
+struct RuntimeStatusSnapshot {
+    gui_ok: bool,
+    active_name: String,
+    port: u16,
+    tun: bool,
+    sys_proxy_type: i64,
+    v2rayn_running: bool,
+    port_listening: bool,
+    tun_adapter_present: Option<bool>,
+    system_proxy_enabled: Option<bool>,
+}
 
-    let mut issues = Vec::new();
-    if !is_process_running("v2rayN.exe") {
-        issues.push("v2rayN 未运行".to_string());
-    } else {
-        if !is_port_listening(port) {
-            issues.push(format!("本地代理端口 {port} 未监听"));
-        }
-        if tun && !is_tun_adapter_present() {
-            issues.push("TUN 已开启但未检测到虚拟网卡".to_string());
+/// 一次采集同时供托盘与健康巡检使用，避免同一周期重复读取 guiNConfig、节点备注、进程/端口与 TUN 状态。
+fn collect_runtime_snapshot(root: Option<&Path>) -> RuntimeStatusSnapshot {
+    let mut snap = RuntimeStatusSnapshot {
+        port: 10808,
+        ..Default::default()
+    };
+    if let Some(root) = root {
+        if let Ok(gui) = read_gui_config(root) {
+            snap.gui_ok = true;
+            snap.port = gui
+                .get("Inbound")
+                .and_then(|v| v.as_array())
+                .and_then(|a| a.first())
+                .map(|i| value_i64(i.get("LocalPort")) as u16)
+                .filter(|p| *p > 0)
+                .unwrap_or(10808);
+            snap.tun = value_bool(gui.get("EnableTun"));
+            snap.sys_proxy_type = value_i64(gui.get("SysProxyType"));
+            let active_id = value_string(gui.get("IndexId"));
+            if !active_id.is_empty() {
+                if let Some(remarks) = read_profile_remarks(root, &active_id) {
+                    snap.active_name = remarks;
+                }
+            }
         }
     }
-    if sys_proxy_type == 1 {
-        if let Some(false) = windows_system_proxy_enabled() {
+    snap.v2rayn_running = is_process_running("v2rayN.exe");
+    snap.port_listening = snap.v2rayn_running && is_port_listening(snap.port);
+    if snap.tun {
+        snap.tun_adapter_present = Some(snap.v2rayn_running && is_tun_adapter_present());
+    }
+    if snap.sys_proxy_type == 1 {
+        snap.system_proxy_enabled = windows_system_proxy_enabled();
+    }
+    snap
+}
+
+impl RuntimeStatusSnapshot {
+    fn runtime_text(&self) -> &'static str {
+        if self.port_listening {
+            "代理运行中"
+        } else if self.v2rayn_running {
+            "核心未监听"
+        } else {
+            "代理未运行"
+        }
+    }
+
+    fn health_issues(&self) -> Vec<String> {
+        if !self.gui_ok {
+            return vec!["无法读取 v2rayN 配置（guiNConfig.json）".to_string()];
+        }
+        let mut issues = Vec::new();
+        if !self.v2rayn_running {
+            issues.push("v2rayN 未运行".to_string());
+        } else {
+            if !self.port_listening {
+                issues.push(format!("本地代理端口 {} 未监听", self.port));
+            }
+            if self.tun && self.tun_adapter_present == Some(false) {
+                issues.push("TUN 已开启但未检测到虚拟网卡".to_string());
+            }
+        }
+        if self.sys_proxy_type == 1 && self.system_proxy_enabled == Some(false) {
             issues.push("v2rayN 配置已启用系统代理，但 Windows 系统代理未开启".to_string());
         }
+        issues
     }
-    issues
+}
+
+fn apply_tray_status(app: &tauri::AppHandle, snap: &RuntimeStatusSnapshot) {
+    let node_text = if snap.active_name.is_empty() {
+        "未选择节点".to_string()
+    } else {
+        shorten_text(&snap.active_name, 24)
+    };
+    let runtime_text = snap.runtime_text();
+    if let Some(item) = TRAY_STATUS_ITEM.get() {
+        let _ = item.set_text(format!("当前节点：{node_text} · {runtime_text}"));
+    }
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let tun_text = if snap.tun {
+            if snap.tun_adapter_present == Some(true) {
+                "TUN 已连接"
+            } else {
+                "TUN 未连接"
+            }
+        } else {
+            "TUN 关闭"
+        };
+        let sys_text = match snap.sys_proxy_type {
+            1 => match snap.system_proxy_enabled {
+                Some(false) => "系统代理未生效",
+                _ => "系统代理开",
+            },
+            3 => "PAC 模式",
+            _ => "系统代理关",
+        };
+        let tooltip = format!(
+            "ExitProxy · {} · {} · {} · {}",
+            shorten_text(&snap.active_name, 20),
+            runtime_text,
+            tun_text,
+            sys_text
+        );
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+}
+
+fn update_tray_status(app: &tauri::AppHandle, root_override: Option<&Path>) {
+    let root = root_override
+        .map(|p| p.to_path_buf())
+        .or_else(current_watch_root);
+    let snap = collect_runtime_snapshot(root.as_deref());
+    apply_tray_status(app, &snap);
 }
 
 fn send_tray_notification(app: &tauri::AppHandle, title: &str, body: &str) {
@@ -2518,76 +2683,143 @@ fn shorten_text(text: &str, max_chars: usize) -> String {
     out
 }
 
-fn update_tray_status(app: &tauri::AppHandle, root_override: Option<&Path>) {
-    let root = root_override
-        .map(|p| p.to_path_buf())
-        .or_else(current_watch_root);
-    let mut active_name = String::new();
-    let mut port = 10808u16;
-    let mut tun = false;
-    let mut sys_proxy_type = 0i64;
-    if let Some(root) = root.as_deref() {
-        if let Ok(gui) = read_gui_config(root) {
-            port = gui
-                .get("Inbound")
-                .and_then(|v| v.as_array())
-                .and_then(|a| a.first())
-                .map(|i| value_i64(i.get("LocalPort")) as u16)
-                .filter(|p| *p > 0)
-                .unwrap_or(10808);
-            tun = value_bool(gui.get("EnableTun"));
-            sys_proxy_type = value_i64(gui.get("SysProxyType"));
-            let active_id = value_string(gui.get("IndexId"));
-            if !active_id.is_empty() {
-                if let Some(remarks) = read_profile_remarks(root, &active_id) {
-                    active_name = remarks;
-                }
-            }
+#[cfg(target_os = "windows")]
+struct ConfigDirWatch {
+    handle: windows_sys::Win32::Foundation::HANDLE,
+}
+
+#[cfg(target_os = "windows")]
+impl ConfigDirWatch {
+    fn new(root: &Path) -> Option<Self> {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FindFirstChangeNotificationW, FILE_NOTIFY_CHANGE_FILE_NAME,
+            FILE_NOTIFY_CHANGE_LAST_WRITE,
+        };
+        let mut wide: Vec<u16> = root.as_os_str().encode_wide().collect();
+        wide.push(0);
+        let handle = unsafe {
+            FindFirstChangeNotificationW(
+                wide.as_ptr(),
+                1,
+                FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE,
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            None
+        } else {
+            Some(Self { handle })
         }
     }
-    let running = is_process_running("v2rayN.exe");
-    let listening = running && is_port_listening(port);
-    let runtime_text = if listening {
-        "代理运行中"
-    } else if running {
-        "核心未监听"
-    } else {
-        "代理未运行"
-    };
-    let node_text = if active_name.is_empty() {
-        "未选择节点".to_string()
-    } else {
-        shorten_text(&active_name, 24)
-    };
-    if let Some(item) = TRAY_STATUS_ITEM.get() {
-        let _ = item.set_text(format!("当前节点：{node_text} · {runtime_text}"));
+
+    fn wait(&self, timeout_ms: u32) -> bool {
+        use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+        use windows_sys::Win32::System::Threading::WaitForSingleObject;
+        unsafe { WaitForSingleObject(self.handle, timeout_ms) == WAIT_OBJECT_0 }
     }
-    if let Some(tray) = app.tray_by_id("main-tray") {
-        let tun_text = if tun {
-            if is_tun_adapter_present() {
-                "TUN 已连接"
-            } else {
-                "TUN 未连接"
-            }
-        } else {
-            "TUN 关闭"
-        };
-        let sys_text = match sys_proxy_type {
-            1 => "系统代理开",
-            3 => "PAC 模式",
-            _ => "系统代理关",
-        };
-        let tooltip = format!(
-            "ExitProxy · {} · {} · {} · {}",
-            shorten_text(&active_name, 20),
-            runtime_text,
-            tun_text,
-            sys_text
-        );
-        let _ = tray.set_tooltip(Some(tooltip));
+
+    fn rearm(&self) -> bool {
+        use windows_sys::Win32::Storage::FileSystem::FindNextChangeNotification;
+        unsafe { FindNextChangeNotification(self.handle) != 0 }
     }
 }
 
+#[cfg(target_os = "windows")]
+impl Drop for ConfigDirWatch {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Storage::FileSystem::FindCloseChangeNotification;
+        unsafe {
+            FindCloseChangeNotification(self.handle);
+        }
+    }
+}
+
+/// Windows 下使用 FindFirstChangeNotificationW 事件驱动监听 v2rayN 数据目录，
+/// 仅在目录实际变化时唤醒（带 350ms 防抖）；空闲时每 2.5 秒只醒来检查退出/根目录切换。
+#[cfg(target_os = "windows")]
+fn spawn_config_watcher(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut last_root = current_watch_root();
+        let mut last_sig = last_root.as_deref().map(config_signature);
+        let mut watch = last_root.as_deref().and_then(ConfigDirWatch::new);
+        if let Some(root) = last_root.as_deref() {
+            update_tray_status(&app, Some(root));
+        }
+        loop {
+            if EXITING.load(Ordering::SeqCst) {
+                break;
+            }
+            let root = current_watch_root();
+            if root != last_root {
+                last_root = root.clone();
+                last_sig = last_root.as_deref().map(config_signature);
+                watch = last_root.as_deref().and_then(ConfigDirWatch::new);
+                if let Some(root_ref) = last_root.as_deref() {
+                    update_tray_status(&app, Some(root_ref));
+                }
+                continue;
+            }
+            let Some(root_ref) = root.as_deref() else {
+                std::thread::sleep(Duration::from_millis(500));
+                continue;
+            };
+            if watch.is_none() {
+                watch = ConfigDirWatch::new(root_ref);
+            }
+            let signaled = match watch.as_ref() {
+                Some(active) => active.wait(2500),
+                None => {
+                    std::thread::sleep(Duration::from_millis(1000));
+                    false
+                }
+            };
+            if !signaled {
+                continue;
+            }
+            let rearmed = match watch.as_ref() {
+                Some(active) => active.rearm(),
+                None => false,
+            };
+            if !rearmed {
+                watch = None;
+                continue;
+            }
+            let mut deadline = Instant::now() + Duration::from_millis(350);
+            loop {
+                let now = Instant::now();
+                if now >= deadline {
+                    break;
+                }
+                let remaining = (deadline - now).as_millis().clamp(1, 500) as u32;
+                let more = match watch.as_ref() {
+                    Some(active) => active.wait(remaining),
+                    None => false,
+                };
+                if !more {
+                    break;
+                }
+                let ok = match watch.as_ref() {
+                    Some(active) => active.rearm(),
+                    None => false,
+                };
+                if !ok {
+                    watch = None;
+                    break;
+                }
+                deadline = Instant::now() + Duration::from_millis(350);
+            }
+            let sig = config_signature(root_ref);
+            if Some(sig) != last_sig {
+                last_sig = Some(sig);
+                let _ = app.emit("config-changed", ());
+                update_tray_status(&app, Some(root_ref));
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
 fn spawn_config_watcher(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         let mut last_root = current_watch_root();
@@ -2598,12 +2830,7 @@ fn spawn_config_watcher(app: tauri::AppHandle) {
             update_tray_status(&app, Some(root));
         }
         loop {
-            // 窗口最小化到托盘后降低配置轮询频率，减少后台空闲唤醒。
-            let visible = app
-                .get_webview_window("main")
-                .and_then(|window| window.is_visible().ok())
-                .unwrap_or(true);
-            std::thread::sleep(Duration::from_millis(if visible { 450 } else { 1800 }));
+            std::thread::sleep(Duration::from_millis(1200));
             if EXITING.load(Ordering::SeqCst) {
                 break;
             }
@@ -2654,14 +2881,17 @@ fn spawn_health_monitor(app: tauri::AppHandle) {
                 break;
             }
             if let Some(root) = current_watch_root() {
-                update_tray_status(&app, Some(&root));
-                let mut issues = collect_health_issues(&root);
+                let mut snap = collect_runtime_snapshot(Some(&root));
+                apply_tray_status(&app, &snap);
+                let mut issues = snap.health_issues();
                 if !issues.is_empty() {
                     std::thread::sleep(Duration::from_secs(4));
                     if EXITING.load(Ordering::SeqCst) {
                         break;
                     }
-                    issues = collect_health_issues(&root);
+                    snap = collect_runtime_snapshot(Some(&root));
+                    apply_tray_status(&app, &snap);
+                    issues = snap.health_issues();
                 }
                 if !issues.is_empty() {
                     let key = issues.join("；");
@@ -3135,7 +3365,10 @@ fn main() {
             standalone::standalone_close_connection,
             standalone::standalone_list_backups,
             standalone::standalone_restore_backup,
-            standalone::standalone_restart_elevated
+            standalone::standalone_restart_elevated,
+            standalone::standalone_runtime_sources,
+            standalone::standalone_install_runtime_source,
+            standalone::standalone_rollback_runtime_source
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

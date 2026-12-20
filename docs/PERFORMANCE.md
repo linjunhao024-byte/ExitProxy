@@ -21,9 +21,24 @@
 - 去除 `snapshot.ext.get(&row.id).cloned().unwrap_or_default()` 的整对象克隆，改为借用读取 delay/speed/message。
 - 公开辅助函数 `parse_extra_json` / `json_text_field_from` 仍保留原 `json_text_field` 行为，其他调用方无需改动。
 
-### 1.4 后台轮询自适应
+### 1.4 后台轮询自适应（v0.11.0 初版）
 
-- 配置监视线程原固定 450 ms 轮询三个文件元数据；现根据主窗口可见性调整：可见 450 ms、隐藏到托盘 1800 ms，保留 350 ms 防抖。窗口隐藏时后台唤醒次数降至约 1/4。
+- 配置监视线程原固定 450 ms 轮询三个文件元数据；v0.11.0 先改为根据主窗口可见性调整（可见 450 ms、隐藏到托盘 1800 ms），保留 350 ms 防抖。
+
+### 1.4.1 事件驱动配置监视（v0.11.0 收尾）
+
+- Windows 下 `spawn_config_watcher` 改为 `FindFirstChangeNotificationW` / `FindNextChangeNotification` + `WaitForSingleObject` 事件驱动：监听 v2rayN 数据目录的文件名与最后写入变化，空闲时每 2.5 秒仅醒来检查退出标志和根目录切换，不再反复读取三个文件元数据；收到变化后使用 350 ms 防抖合并连续写入（如 SQLite WAL/临时文件），再比对文件签名并触发 `config-changed` 与托盘刷新。
+- 监视句柄失效、目录暂不可用或切换 v2rayN 数据目录时自动重建句柄；非 Windows 平台保留低频轮询实现，便于未来 macOS 适配。
+- 全量配置签名比对仅在实际发生变化后执行，正常空闲状态下几乎零磁盘 I/O。
+
+### 1.4.2 健康巡检与托盘刷新合并采集
+
+- 新增 `RuntimeStatusSnapshot` 与 `collect_runtime_snapshot`：一次读取 `guiNConfig.json`、按主键查活动节点备注、原生探测 v2rayN 进程/本地端口/TUN/系统代理；`apply_tray_status` 与 `RuntimeStatusSnapshot::health_issues()` 共用同一份快照。
+- 原先每个 45 秒健康巡检周期会把托盘刷新与健康问题收集拆成两次读取配置/进程/端口探测，现合并为一次；发现异常需要二次复测时再重新采集并同步更新托盘。健康守护或主窗口关闭时无额外常驻线程。
+
+### 1.4.3 运行中 v2rayN 路径探测改为原生 Win32 API
+
+- `running_v2rayn_dir` 原实现通过拉起 PowerShell 子进程查询进程路径；现改为 `CreateToolhelp32Snapshot` 遍历进程、`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW` 读取 `v2rayN.exe` 完整路径，消除窗口启动时的子进程尖峰与黑窗风险，同时不再依赖用户手工填写个人路径即可发现运行中的 v2rayN。仅在快速路径失败时回退到标准安装目录扫描。
 - 前端已有的可见性保护（`visibilityState !== "visible"` 跳过 30 s 自动刷新）保留。
 
 ### 1.5 依赖与构建体积
@@ -42,11 +57,13 @@
 
 | 方向 | 说明 | 收益 / 风险 |
 | --- | --- | --- |
-| 配置监视改为事件驱动 | Windows 使用 `ReadDirectoryChangesW`（或 `notify` crate）替代轮询 | 空闲时几乎零唤醒；需处理事件合并、网络盘与异常降级 |
-| 健康巡检合并读取 | `spawn_health_monitor` 每 45 s 同时读 `guiNConfig`、DB 与运行时配置，可复用解析结果并抽取 `collect_health_issues(gui, root)` | 进一步降低 45 s 周期内的重复 I/O；需保持通知逻辑一致 |
+| 配置监视改为事件驱动 | ~~Windows 使用目录变更通知替代轮询~~ **已落地**：`FindFirstChangeNotificationW` + 防抖，非 Windows 保留低频轮询 | 空闲时几乎零元数据轮询；仍需每 2.5 秒检查退出/根目录切换 |
+| 健康巡检合并读取 | ~~合并托盘刷新与健康问题收集~~ **已落地**：`RuntimeStatusSnapshot` 单次采集复用；异常复测时再采集一次 | 45 秒周期内配置/进程/端口读取减半 |
+| 运行中 v2rayN 路径探测 | ~~PowerShell 查询改为原生 Toolhelp + QueryFullProcessImageNameW~~ **已落地** | 消除启动时子进程与黑窗风险 |
 | 路由/节点 SQL 查询裁剪 | 按视图选择列：列表页不读取全部协议字段，详情页再按需查询 | 大节点数下减少内存分配与序列化；需要调整 snapshot 结构与前端类型 |
 | 序列化零拷贝 | `get_dashboard` 对大节点列表使用 `Serialize` 借用结构 | 降低全量 JSON 序列化分配；可能增加代码复杂度 |
 | 首屏分段数据 | 先返回活动节点/核心状态，再异步补充大列表 | 首屏更快；增加前端加载态与竞态处理 |
+| 内核检查缓存 | `core_version` 在 `build_view` 与 `runtimeSources` 中会各执行一次 exe；可缓存版本结果并按 mtime 失效 | 降低独立模式视图刷新时的子进程次数；需处理内核替换后的缓存失效 |
 | 定期资源基准 | 在固定节点数（如 260 / 1000）下记录启动时间、内存、空闲 CPU、exe 大小 | 与测试可复现性一起建设，防止性能回退 |
 | 前端渲染剖析 | React Profiler / 事件计数验证刷新时面板重渲染范围 | 视测量结果再拆分 context 或继续 memo 化 |
 

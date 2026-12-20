@@ -15,7 +15,7 @@
 - **诊断与运维**：一键体检 2.0（健康分级、P0/P1 优先处理清单、脱敏诊断包）、路由命中解释链、规则冲突体检、可选健康守护（维护窗口 / 自动回退 / 一键回滚）、活动连接聚合与批量处置、统一备份与恢复中心。
 - **统计与趋势**：实时流量双曲线（60s / 5min）、轻量流量条轮询、可选本地 SQLite 历史统计（延迟与核心可用率、故障时间线、CSV/JSON 导出与可复制简报）。
 - **桌面体验**：深色 / 浅色 / 跟随系统三态主题；关闭窗口最小化到托盘；`Ctrl+Alt+V` 全局呼出；`Ctrl+K` 快捷命令面板；节点列表卡片/紧凑双密度与虚拟滚动；窄屏布局与键盘可访问性。
-- **安全基线**：严格 CSP、最小 Tauri 权限集（仅 dialog / notification / core）、移除未使用的 fs/shell 插件、进程与网卡探测改为原生 Win32 API、发布校验和与可选代码签名流程。
+- **安全基线**：严格 CSP、最小 Tauri 权限集（仅 dialog / notification / core）、移除未使用的 fs/shell 插件、进程/网卡/运行中 v2rayN 路径探测改为原生 Win32 API（不拉起 PowerShell/tasklist 子进程）、事件驱动配置监视与合并健康巡检、发布校验和与可选代码签名流程。
 
 ## 文档导航
 
@@ -48,7 +48,8 @@
 ### 独立内核模式（sing-box × Mihomo × Xray）
 
 - **隔离运行**：默认使用 `127.0.0.1:20808`（HTTP/SOCKS 混合）与 `127.0.0.1:20814`（Clash API），TUN 与系统代理关闭，不触碰 v2rayN 的 10808/10814、TUN 和系统代理。
-- **独立存储**：`%APPDATA%\com.exitproxy.desktop\standalone` 保存 `store.json`、`runtime/` 与 `rulesets/`；从 v2rayN 只读导入节点、路由、DNS/TUN 偏好与订阅，并把内核与规则集复制到独立目录。
+- **独立存储**：`%APPDATA%\com.exitproxy.app\standalone` 保存 `store.json`、`runtime/` 与 `rulesets/`；从 v2rayN 只读导入节点、路由、DNS/TUN 偏好与订阅，并把内核与规则集复制到独立目录。
+- **官方内核来源清单**：`src-tauri/runtime-sources.json` 内置 sing-box / Xray-core / Mihomo 官方发布地址、版本与 SHA-256 校验值（清单内嵌进程序并随 `standaloneGetView.runtimeSources` 返回）；`standalone_install_runtime_source` 通过 `curl.exe` 下载、逐字节 SHA-256 校验、`tar.exe` 解压，再以 `cores/.staging-*` 原子替换到 `cores/<core>`，旧内核自动保留最近 3 份备份；`standalone_rollback_runtime_source` 可一键回滚。校验失败会丢弃下载文件且不改动现有内核。
 - **完整管理**：节点 CRUD 与分享链接解析；Clash YAML / Base64 订阅；路由规则 CRUD 与排序启停；DNS（直连 / 远程 / Bootstrap / FakeIP）；TUN 模式；Mihomo 策略组与 `file` / `http` 规则提供者；策略组批量测速；隔离配置校验与实机自测。
 - **正式接管与回滚**：校验通过后备份原独立配置与系统代理，优雅关闭 v2rayN，切换到 10808/10814 并启用 TUN / 系统代理；失败自动恢复；支持一键回滚到隔离模式。TUN 自动路由排除 `100.64.0.0/10`，避免劫持 Tailscale 管理流量。
 - **内置自测**：`ExitProxy.exe --self-test <工作目录>` 校验 Clash 配置解析、YAML 订阅、三内核配置检查与 Mihomo 实机 API/链路/规则提供者；设置 `EXITPROXY_TUN_SMOKE=1` 可追加真实 TUN 烟测（兼容旧变量 `V2UI_TUN_SMOKE`）。
@@ -73,7 +74,7 @@ npm run test:visual -- --update   # 重建视觉基线
 
 ## 数据与安全
 
-- **数据目录**：v0.11.0 起应用标识为 `com.exitproxy.desktop`，默认配置目录为 `%APPDATA%\com.exitproxy.desktop`。首次启动若检测到旧目录 `%APPDATA%\com.v2rayn.webui` 且新目录为空，会自动复制旧设置、历史、守护与独立内核数据（旧目录保留用于回退）。
+- **数据目录**：v0.11.0 起应用标识为 `com.exitproxy.app`，默认配置目录为 `%APPDATA%\com.exitproxy.app`。首次启动若检测到旧目录 `%APPDATA%\com.v2rayn.webui` 且新目录为空，会自动复制旧设置、历史、守护与独立内核数据（旧目录保留用于回退）。
 - **写前备份**：所有写操作先备份目标数据库/配置文件，主模式备份名为 `*.bak-webui-<时间戳>`（同目录）；独立内核 `store.json` 写入前生成时间戳备份；正式接管保存 `takeover-backup.json`。
 - **数据不出本机**：历史统计与健康守护默认关闭；开启后仅写入本机应用配置目录，不上传任何数据。测速结果默认仅在内存中，只有开启历史统计后才记录采样。
 - **不杀进程**：重启 v2rayN 使用正常关闭主窗口流程（`CloseMainWindow`），超时取消，不强杀。
@@ -81,9 +82,23 @@ npm run test:visual -- --update   # 重建视觉基线
 - **权限与 CSP**：Tauri capability 仅授权 `core:default`、`dialog:default`、`notification:default`；未使用 `fs` / `shell` 插件已移除；生产 CSP 禁止内联脚本与 `object-src`，主题初始化已外置为 `src/theme-boot.ts`。
 - **发布安全**：CI 执行类型检查、单测、设计与构建检查、Rust 测试；发布产物生成 `SHA256SUMS`，支持通过证书密钥对 exe 进行 Authenticode 签名（未配置证书时构建为未签名，见 [docs/RELEASE.md](docs/RELEASE.md)）。
 
+## 未签名发布、校验与 SmartScreen 说明
+
+- **当前公开发布为未签名构建**：项目未购买商业代码签名证书时，`release.yml` 仍会产出 Windows x64 可执行文件，但不会包含 Authenticode 数字签名。Windows Defender SmartScreen 可能显示“Windows 已保护你的电脑”或“未知发布者”，这是未签名/新发布者信誉不足的常见提示，**不代表程序被检测为恶意软件**；请通过本仓库 GitHub Releases 页面下载，并核对下方校验和后再运行。
+- **如何自行校验**：
+  ```powershell
+  # 在下载目录执行（路径以实际为准）
+  certutil -hashfile .\ExitProxy-v0.11.0-windows-x64.exe SHA256
+  # 与 release/SHA256SUMS.txt 或 Release 页面附带的 SHA256SUMS.txt 对照，必须完全一致
+  ```
+- **信任来源**：只从本仓库的 GitHub Releases 或源码自行构建；不要从网盘、群聊或第三方镜像下载二次打包版本。若校验和不一致，请立即删除文件并通过 GitHub Issues 反馈。
+- **如果要继续运行**：确认校验和与来源无误后，可在 SmartScreen 提示中选择“更多信息 → 仍要运行”；企业环境请自行配置代码签名策略或允许列表。
+- **项目维护者说明**：代码签名需要付费证书与私钥保管流程，本项目当前未承诺提供签名构建；`release.yml` 已预留 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD` / `WINDOWS_CERT_THUMBPRINT` 仓库 Secrets，配置后会自动签名并时间戳。详见 [docs/RELEASE.md](docs/RELEASE.md)。
+- **SBOM 与依赖审计**：每次 CI 生成 CycloneDX 1.5 格式 `sbom.cdx.json` 作为工作流产物；发布流程会将 SBOM 与 exe、`SHA256SUMS.txt` 一并附到 GitHub Release。CI 另有报告性质的 `npm audit` 与 `cargo audit` 任务，结果供维护者复核。
+
 ## 开发与构建
 
-环境要求：Windows 10/11、Node.js 20+、Rust stable、MSVC 构建工具；Tauri 2 需要 WebView2 Runtime。
+环境要求：Windows 10/11、Node.js `22.23.2`（见 `.nvmrc`）、Rust `1.97.1`（见 `rust-toolchain.toml`）、MSVC 构建工具；Tauri 2 需要 WebView2 Runtime。依赖锁定在 `package-lock.json` 与 `src-tauri/Cargo.lock`，CI 使用 `npm ci` 与 `cargo ... --locked`。
 
 ```powershell
 npm ci
@@ -91,10 +106,17 @@ npm run build
 
 # 仅构建 Rust release（须启用 custom-protocol 以嵌入 dist 前端资源）
 Set-Location src-tauri
-cargo build --release --features tauri/custom-protocol
+cargo build --release --features tauri/custom-protocol --locked
 
-# Rust 测试
-cargo test --release --features tauri/custom-protocol -- --test-threads=1
+# 生成隐私安全的最小 v2rayN 测试夹具（不含个人路径/节点）
+python scripts/make-v2rayn-fixture.py "$env:TEMP\v2rayN-fixture"
+$env:EXITPROXY_TEST_V2RAYN_DIR = "$env:TEMP\v2rayN-fixture"
+
+# Rust 测试（带夹具后会实际执行路由/体检/导入等集成用例）
+cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
+
+# 生成 CycloneDX SBOM
+python scripts/generate-sbom.py --output release/sbom.cdx.json
 
 # 本地一键发布（构建前端、Rust 测试、release 构建、校验和）
 pwsh -File scripts/release-windows.ps1
@@ -102,7 +124,7 @@ pwsh -File scripts/release-windows.ps1
 
 - 构建产物：`src-tauri/target/release/exitproxy.exe`；发布脚本会复制为 `release/ExitProxy-v<version>-windows-x64.exe` 并写入 `release/SHA256SUMS.txt`。
 - 低内存环境可设置 `CARGO_BUILD_JOBS=1`。
-- 部分旧数据库集成测试需要真实 v2rayN 7.x 数据副本，可通过环境变量 `EXITPROXY_TEST_V2RAYN_DIR` 指定，未设置时相关用例自动跳过；测试可复现性工作另行推进。
+- **测试可复现性**：`scripts/make-v2rayn-fixture.py` 用纯标准库生成最小 `guiConfigs/guiNDB.db`、`guiNConfig.json` 与日志夹具，不依赖真实 v2rayN 安装；设置 `EXITPROXY_TEST_V2RAYN_DIR` 后相关集成测试不再跳过。依赖真实内核二进制（sing-box / Xray / Mihomo）的实机校验用例在夹具缺少对应 exe 时自动跳过，CI 与普通开发者机器均可稳定运行纯逻辑/夹具测试。工具链版本由 `.nvmrc` 与 `rust-toolchain.toml` 锁定，CI 与发布工作流显式使用同一版本。
 
 ## 集成 v2rayN 的说明
 

@@ -3,7 +3,7 @@
 ## v0.11.0 — 2026-12-20
 
 ### P0：开源前品牌、许可证与仓库卫生
-- **产品更名 ExitProxy**：应用标识改为 `com.exitproxy.desktop`，窗口标题、托盘、通知、单实例互斥名、自启注册表项（`ExitProxy`）、导出文件名、URL 探测 User-Agent 与体检/历史报告标题统一新品牌；应用图标沿用现有资源。
+- **产品更名 ExitProxy**：应用标识改为 `com.exitproxy.app`（避免 Windows 上 `.desktop` 结尾的数据目录触发 WebView2 初始化崩溃），窗口标题、托盘、通知、单实例互斥名、自启注册表项（`ExitProxy`）、导出文件名、URL 探测 User-Agent 与体检/历史报告标题统一新品牌；应用图标沿用现有资源。
 - **旧数据自动迁移**：首次启动检测到 `%APPDATA%\com.v2rayn.webui` 且新配置目录不存在/为空时，复制旧设置、历史 DB、守护与独立模式数据到新目录；旧目录保留用于回退。自启同时兼容旧键 `V2rayN-WebUI` 并在启用/关闭时清理。
 - **许可证**：项目以 GPL-3.0-only 发布（新增 `LICENSE`、`THIRD_PARTY_NOTICES.md`）；README 增补非官方关联声明与上游第三方说明。
 - **个人路径清理**：预览 mock、测试夹具与文档中的个人目录/用户名改为占位符或环境变量 `EXITPROXY_TEST_V2RAYN_DIR`。
@@ -23,6 +23,13 @@
 - **自适应轮询**：配置监视在窗口隐藏到托盘后由 450ms 降为 1800ms。
 - **构建优化**：Cargo release 配置为 `lto = false`、`codegen-units = 16`、`strip = true`（保持本地/CI 构建速度并剥离符号）；移除未用插件后发布 exe 实测 19,702,784 字节，较 v0.10.0 的 21,782,016 字节减少约 9.5%。
 - 版本号统一升级至 `0.11.0`；Rust 测试新增旧数据目录递归复制用例，共 **24 passed / 0 failed**；前端单测 17 项、设计检查 0 error / 0 warning、视觉回归 10/10（差异 0.000%）、发布卫生扫描通过。
+
+### 发布收尾（2026-12-21）
+- **实机冒烟修复**：确认 `com.exitproxy.desktop` 会触发 WebView2 初始化崩溃，应用标识最终定为 `com.exitproxy.app` 并同步文档/预览 mock；`running_v2rayn_dir` 改为原生 Toolhelp + `QueryFullProcessImageNameW` 读取正在运行的 `v2rayN.exe` 路径，不再依赖个人路径配置或 PowerShell 子进程。
+- **测试可复现性与供应链**：新增 `.nvmrc`（Node 22.23.2）、`rust-toolchain.toml`（Rust 1.97.1）、`scripts/make-v2rayn-fixture.py`（隐私安全的最小 v2rayN 7.x 夹具）、`scripts/generate-sbom.py`（CycloneDX 1.5 SBOM）；CI/发布工作流锁定工具链、生成并向 Release 附带 SBOM，新增报告性质的 `npm audit` / `cargo audit` 任务；Rust 测试在夹具下覆盖路由/导入等集成用例。
+- **独立内核来源清单**：新增 `src-tauri/runtime-sources.json` 与 `src-tauri/src/standalone/runtime_sources.rs`，内置 sing-box / Xray-core / Mihomo 官方版本、URL 与 SHA-256；支持下载校验、原子替换、最近 3 份备份、回滚与 `runtime/installed-sources.json` 记录，新增 `standalone_runtime_sources` / `standalone_install_runtime_source` / `standalone_rollback_runtime_source` 命令，并在 `StandaloneView.runtimeSources` 暴露状态。
+- **性能继续优化**：配置监视改为 Windows 原生目录变更通知事件驱动（350ms 防抖，非 Windows 保留低频轮询）；新增 `RuntimeStatusSnapshot` 合并托盘刷新与健康巡检的配置/进程/端口/TUN/系统代理读取，异常时仅复测一次。
+- **未签名发布说明**：README 与 `docs/RELEASE.md` 增补未签名构建、SmartScreen 提示、SHA-256 校验与签名 Secrets 配置说明；文档同步记录跨平台路线。
 
 ## v0.10.0 — 2026-12-20
 

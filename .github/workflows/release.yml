@@ -18,11 +18,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
@@ -73,6 +75,9 @@ jobs:
             Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($env:THUMBPRINT)" -Force -ErrorAction SilentlyContinue
           }
 
+      - name: Generate SBOM
+        run: python scripts/generate-sbom.py --output release/sbom.cdx.json
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -80,6 +85,7 @@ jobs:
           path: |
             release/*.exe
             release/SHA256SUMS.txt
+            release/sbom.cdx.json
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -88,3 +94,4 @@ jobs:
           files: |
             release/*.exe
             release/SHA256SUMS.txt
+            release/sbom.cdx.json

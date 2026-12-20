@@ -26,7 +26,7 @@ ExitProxy is a local desktop console made of two cooperating halves:
             │ read-only / guarded   │ child processes & local HTTP
 ┌───────────▼────────────┐  ┌───────▼─────────────────────────┐
 │ v2rayN 7.x data (main) │  │ Standalone storage & cores      │
-│ guiConfigs/guiNDB.db   │  │ %APPDATA%/com.exitproxy.desktop │
+│ guiConfigs/guiNDB.db   │  │ %APPDATA%/com.exitproxy.app │
 │ guiConfigs/guiNConfig  │  │  /standalone/{runtime,rulesets} │
 └────────────────────────┘  └─────────────────────────────────┘
 ```
@@ -44,7 +44,7 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 
 ### 2.2 Standalone mode
 
-- Independent data root: `%APPDATA%\com.exitproxy.desktop\standalone\`.
+- Independent data root: `%APPDATA%\com.exitproxy.app\standalone\`.
 - Generates configurations for sing-box, Mihomo, and Xray; validates them before launch; starts/stops/restarts cores; talks to the local Clash API for live connections, groups, and traffic.
 - Supports isolated operation (default `127.0.0.1:20808` + Clash API `20814`, system proxy/TUN untouched) and explicit takeover (`10808`/`10814`, TUN/system proxy, with `takeover-backup.json` rollback).
 - Copies required binaries/rulesets from a user-supplied v2rayN installation or standalone source directory at import/prepare time. The source repository does not ship those binaries.
@@ -81,14 +81,16 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 
 All application-owned state lives under the Tauri app config directory:
 
-- Windows: `%APPDATA%\com.exitproxy.desktop\`
+- Windows: `%APPDATA%\com.exitproxy.app\`
 - Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/runtime/`, `standalone/rulesets/`, window state.
 - v0.11.0 migrates an existing `%APPDATA%\com.v2rayn.webui` directory on first launch if the new directory is absent/empty; the legacy directory is left untouched for rollback.
 - v2rayN data directory is selected by the user and is never copied wholesale into the app data root in main mode.
 
 ## 6. Process, thread, and polling model
 
-- Config watcher thread: polls three file metadata signatures; 450 ms when the main window is visible, 1800 ms when hidden to tray; debounce 350 ms before emitting `config-changed`.
+- Config watcher thread: on Windows uses event-driven `FindFirstChangeNotificationW` / `FindNextChangeNotification` on the v2rayN data directory with a 350 ms debounce before emitting `config-changed` (checks exit flag / root switch every 2.5 s while idle); non-Windows keeps a low-frequency polling fallback. After a real signature change it also refreshes tray status.
+- Health monitor thread: every 45 s calls `collect_runtime_snapshot` once to build a `RuntimeStatusSnapshot` shared by `apply_tray_status` and `health_issues()`, avoiding duplicate reads of `guiNConfig.json`, profile remarks, process/port/TUN/system-proxy state; an abnormal result is re-checked after 4 s with a fresh snapshot.
+- Standalone runtime-sources: `src-tauri/runtime-sources.json` is embedded at compile time and exposed as `StandaloneView.runtimeSources`; `src-tauri/src/standalone/runtime_sources.rs` implements download (`curl.exe`), SHA-256 verification (`sha2`), extraction (`tar.exe`), atomic staging replacement under `cores/.staging-*`, backup retention (last 3 under `cores/.backup-*`), `runtime/installed-sources.json` state, and rollback. The Tauri commands are `standalone_runtime_sources`, `standalone_install_runtime_source`, and `standalone_rollback_runtime_source`; installation is blocked while a standalone core is running.
 - Health monitor thread: every 45 s refreshes tray status and checks v2rayN/port/TUN/system proxy issues; only notifies on state changes.
 - Guard thread: exits/idles when disabled; when enabled probes on the configured interval.
 - History recorder: disabled by default; when enabled records samples in a 30 s bucket cadence.
