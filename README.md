@@ -4,7 +4,7 @@
 
 一个面向 Windows 的本地代理节点、订阅与运行状态桌面控制台，使用 **Tauri 2 + Rust + React + TypeScript + Vite** 构建。兼容读取 v2rayN 7.x 的本地数据目录，并提供独立内核（sing-box / Mihomo / Xray）导入、接管与回滚能力。
 
-当前版本：**v0.12.0**
+当前版本：**v0.12.1**
 
 > **非官方关联声明**  
 > GateDock 是独立开源项目，与 v2rayN、sing-box、Mihomo、Xray 等项目的官方团队、维护者或公司**没有隶属、合作、赞助或背书关系**。项目名称、界面与文档中出现的第三方名称仅用于说明兼容目标或协议/数据格式；相关商标与版权归各自权利人所有。  
@@ -101,7 +101,7 @@ npm run test:visual -- --update   # 重建视觉基线
 - **如何自行校验**：
   ```powershell
   # 在下载目录执行（路径以实际为准）
-  certutil -hashfile .\GateDock-v0.12.0-windows-x64.exe SHA256
+  certutil -hashfile .\GateDock-v0.12.1-windows-x64.exe SHA256
   # 与 release/SHA256SUMS.txt 或 Release 页面附带的 SHA256SUMS.txt 对照，必须完全一致
   pwsh -File scripts/verify-release.ps1 -ReleaseDir release
   ```
@@ -156,7 +156,7 @@ pwsh -File scripts/release-windows.ps1
 
 ## 跨平台可能性
 
-当前 v0.12.0 仍是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用，并已落地 `platform` 抽象层与 macOS CI 编译检查。macOS 完整打包、签名/公证与系统代理/TUN/正式接管仍未完成；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+当前 v0.12.1 仍是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用，并已落地 `platform` 抽象层与 macOS CI 编译检查。macOS 完整打包、签名/公证与系统代理/TUN/正式接管仍未完成；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
 
 ## 常见问题（FAQ）
 
@@ -173,7 +173,7 @@ pwsh -File scripts/release-windows.ps1
 不会。项目没有账号、遥测或云端依赖；诊断包在导出前会脱敏。历史统计与健康守护默认关闭。
 
 **为什么 macOS / Linux 还不能使用全部功能？**
-v0.12.0 已加入 `platform` 抽象层与 macOS 编译检查，但 TUN、系统代理、正式接管、自启与打包签名目前仍以 Windows 为先，进展见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+v0.12.1 已加入 `platform` 抽象层与 macOS 编译检查，但 TUN、系统代理、正式接管、自启与打包签名目前仍以 Windows 为先，进展见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
 
 **独立内核设置里为什么显示 `wintun.dll` 许可？**
 Windows 上的 TUN 使用 Wintun，其分发采用 GPL-2.0 与开源项目例外条款；界面会展示来源与许可提示，不会静默下载，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -18,7 +18,7 @@ Please **do not** open a public issue for security vulnerabilities. Report priva
 
 We aim to acknowledge reports within 72 hours and coordinate a fix and disclosure timeline with the reporter.
 
-## Security model and hardening in v0.12.0
+## Security model and hardening in v0.12.1
 
 - **Local-first**: GateDock is a desktop control panel; it does not expose a listening network service. Communication with proxy cores happens over localhost IPC/HTTP only.
 - **Tauri capabilities**: the main window is granted only `core:default`, `dialog:default`, and `notification:default`. The unused `fs` and `shell` plugins and their JS packages were removed in v0.11.0 to reduce attack surface.

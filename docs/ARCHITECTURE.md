@@ -1,6 +1,6 @@
 # GateDock Architecture
 
-> Applies to v0.12.0. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
+> Applies to v0.12.1. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
 
 ## 1. Product shape
 
@@ -52,7 +52,7 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 ## 3. Frontend structure
 
 - `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry, first-run onboarding trigger (`gatedock-onboarding-v1`).
-- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.12.0` version chip.
+- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.12.1` version chip.
 - `src/components/OnboardingWizard.tsx`: one-time first-run wizard (main mode / standalone mode / local-first safety notes); skipped in browser preview.
 - Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs, controller, `RuntimeSourcesCard`), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
 - Pure logic modules: `node-groups.ts`, `node-filter.ts`, `node-prefs.ts`, `connections.ts`, `guard.ts`, `history-insights.ts`, `theme-pref.ts`, `routing-*`.
@@ -85,7 +85,7 @@ All application-owned state lives under the Tauri app config directory:
 
 - Windows: `%APPDATA%\com.gatedock.app\`
 - Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/runtime/`, `standalone/rulesets/`, window state.
-- v0.11.1+ migrates an existing `%APPDATA%\com.exitproxy.app` (preferred, from the temporary rename) or `%APPDATA%\com.v2rayn.webui` directory on first launch if the new `com.gatedock.app` directory is absent/empty; legacy directories are left untouched for rollback. v0.12.0 adds `GATEDOCK_CONFIG_DIR` for isolated tests/benchmarks (when set, legacy migration is skipped).
+- v0.11.1+ migrates an existing `%APPDATA%\com.exitproxy.app` (preferred, from the temporary rename) or `%APPDATA%\com.v2rayn.webui` directory on first launch if the new `com.gatedock.app` directory is absent/empty; legacy directories are left untouched for rollback. v0.12.1 adds `GATEDOCK_CONFIG_DIR` for isolated tests/benchmarks (when set, legacy migration is skipped).
 - Onboarding dismissal is stored in browser `localStorage` (`gatedock-onboarding-v1`), not in the Rust settings file.
 - v2rayN data directory is selected by the user and is never copied wholesale into the app data root in main mode.
 
@@ -109,7 +109,7 @@ All application-owned state lives under the Tauri app config directory:
 
 ## 8. Platform abstraction boundary (for macOS / Android)
 
-v0.12.0 introduces `src-tauri/src/platform.rs` as the first concrete platform layer:
+v0.12.1 introduces `src-tauri/src/platform.rs` as the first concrete platform layer:
 
 - `platform::is_process_running`, `process_names_by_pid`, `is_tun_adapter_present`;
 - `platform::autostart_enabled`, `apply_autostart`, `cleanup_legacy_autostart`;

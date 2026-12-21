@@ -1,17 +1,17 @@
 # 跨平台（macOS / Android）可行性说明
 
-> 适用于 v0.12.0。当前仍为 Windows 优先实现：桌面主体可在 macOS 编译检查，但 macOS 的打包、签名/公证、系统代理、TUN 与正式接管尚未完成；这份文档说明已落地的边界与后续路线。
+> 适用于 v0.12.1。当前仍为 Windows 优先实现：桌面主体可在 macOS 编译检查，但 macOS 的打包、签名/公证、系统代理、TUN 与正式接管尚未完成；这份文档说明已落地的边界与后续路线。
 
 ## 1. 可以复用的部分
 
 - React + TypeScript 前端与纯函数模块（节点筛选、虚拟滚动数学、主题偏好、历史/守护计算、预览 mock）与操作系统无关。
 - Tauri 2 支持 Windows / macOS / Linux 桌面端，主体 UI 壳与 IPC 结构可复用。
 - Rust 侧与平台无关的部分：SQLite 读取、路由规则模型与诊断、历史统计、备份差异、配置生成/校验（`standalone/config.rs`、`standalone/parser.rs` 的大部分）。
-- v0.12.0 新增 `src-tauri/src/platform.rs` 平台抽象：进程探测、TUN 网卡探测、开机自启、系统代理查询、打开目录与 `curl` 程序选择均通过统一函数分发。Windows 实现保持原生 Win32 API（Toolhelp / IP Helper / 注册表）；非 Windows 实现使用 `pgrep`/`ps`、Linux sysfs、macOS LaunchAgent、Linux XDG autostart 与 `scutil --proxy`。
+- v0.12.1 新增 `src-tauri/src/platform.rs` 平台抽象：进程探测、TUN 网卡探测、开机自启、系统代理查询、打开目录与 `curl` 程序选择均通过统一函数分发。Windows 实现保持原生 Win32 API（Toolhelp / IP Helper / 注册表）；非 Windows 实现使用 `pgrep`/`ps`、Linux sysfs、macOS LaunchAgent、Linux XDG autostart 与 `scutil --proxy`。
 
 ## 2. 当前 Windows 绑定点
 
-| 能力 | 现状位置（v0.12.0） | 跨平台阻塞 |
+| 能力 | 现状位置（v0.12.1） | 跨平台阻塞 |
 | --- | --- | --- |
 | 进程探测 | `platform::is_process_running` / `process_names_by_pid`：Windows 原生 Toolhelp / `tasklist`，其他 `pgrep`/`ps` | macOS 可工作但依赖系统命令；后续可换 `proc_listpids`/`sysctl` 或 NSWorkspace |
 | 网卡 / TUN 探测 | `platform::is_tun_adapter_present`：Windows IP Helper，Linux sysfs，macOS 当前保守返回 `false` | macOS 需 `SystemConfiguration`/`ifaddrs`/`utun` 实现 |
@@ -26,7 +26,7 @@
 
 ## 3. macOS 路线（可行性较高）
 
-1. **平台抽象层**（v0.12.0 已完成初版）：`platform.rs` 集中进程、网卡、自启、系统代理查询与 `open_path`/`curl_program`；Windows 行为保持原生 API，不再在非 Windows 调用 PowerShell。
+1. **平台抽象层**（v0.12.1 已完成初版）：`platform.rs` 集中进程、网卡、自启、系统代理查询与 `open_path`/`curl_program`；Windows 行为保持原生 API，不再在非 Windows 调用 PowerShell。
 2. **Tauri 2 macOS 构建**：`.github/workflows/ci.yml` 已新增 `macos-cross-platform` job，执行 `npm ci`、前端单测与构建、`cargo check --locked --features tauri/custom-protocol`。配置 `.app`/`.dmg` 打包、`icon.icns` 已在仓库中；签名与 notarization 需 Apple Developer 账号。
 3. **独立模式优先**：macOS 用户不安装 v2rayN，直接走自管 sing-box / Mihomo 内核；下一步需要实现 macOS TUN（用户授权 helper 或 Network Extension）与系统代理 `networksetup`/`scutil` 写入及回滚。
 4. **主模式降级**：macOS 上主模式仅作为“只读导入/兼容数据查看”，不作为主推路径；运行中 v2rayN 目录探测返回“无”，不尝试调用 Windows 命令。
