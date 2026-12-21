@@ -43,4 +43,4 @@ GateDock can read data from, launch, or copy binaries belonging to the following
 
 "v2rayN", "sing-box", "Mihomo", "Clash", "Xray", and other names are used solely to identify compatibility targets or data formats. All trademarks remain the property of their respective owners.
 
-_Last updated: 2026-12-21 (v0.12.0)_
+_Last updated: 2026-12-21 (v0.12.1)_

@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-21T13:01:04.5981359+08:00",
+  "machine": {
+    "os": "Microsoft Windows NT 10.0.26200.0",
+    "logicalProcessors": 16,
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "totalMemoryMb": 15629.0
+  },
+  "exe": "GateDock-v0.12.1-windows-x64.exe",
+  "results": [
+    {
+      "nodes": 260,
+      "exeBytes": 20010496,
+      "exeSha256": "5104914bff4b253109799d144a46e19c56fb1a88af369f8d6e381a8ac0dc7af9",
+      "coldStartToWindowMs": 859,
+      "readyMs": 872,
+      "settleSeconds": 4,
+      "idleSeconds": 15,
+      "workingSetMb": 444.39,
+      "privateMemoryMb": 486.44,
+      "processCount": 7,
+      "idleWindowWorkingSetMb": 453.14,
+      "idleCpuTimeMs": 390.63,
+      "idleCpuPercentOneCore": 2.604,
+      "idleCpuPercentAllCores": 0.163,
+      "exitCode": 0
+    },
+    {
+      "nodes": 1000,
+      "exeBytes": 20010496,
+      "exeSha256": "5104914bff4b253109799d144a46e19c56fb1a88af369f8d6e381a8ac0dc7af9",
+      "coldStartToWindowMs": 83,
+      "readyMs": 83,
+      "settleSeconds": 4,
+      "idleSeconds": 15,
+      "workingSetMb": 540.58,
+      "privateMemoryMb": 578.85,
+      "processCount": 7,
+      "idleWindowWorkingSetMb": 540.91,
+      "idleCpuTimeMs": 421.87,
+      "idleCpuPercentOneCore": 2.812,
+      "idleCpuPercentAllCores": 0.176,
+      "exitCode": 0
+    }
+  ]
+}

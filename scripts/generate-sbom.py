@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as dt
+import hashlib
 import json
 import sys
 import tomllib
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,9 +105,15 @@ def main() -> int:
         unique.setdefault(comp["bom-ref"], comp)
     components = [unique[k] for k in sorted(unique)]
 
+    digest = hashlib.sha256(
+        json.dumps(components, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    serial = uuid.uuid5(uuid.NAMESPACE_URL, f"gatedock-sbom:{version}:{digest}")
+
     bom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
+        "serialNumber": f"urn:uuid:{serial}",
         "version": 1,
         "metadata": {
             "timestamp": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

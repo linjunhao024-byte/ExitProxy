@@ -1,5 +1,13 @@
 # 更新日志
 
+## v0.12.1 — 2026-12-21
+
+### 发布供应链修复
+- 修复 SBOM 缺少 `serialNumber` 导致 `actions/attest-sbom` 校验失败（`Unsupported SBOM format`）：`scripts/generate-sbom.py` 现在基于版本与依赖集合的 SHA-256 生成确定性的 CycloneDX `serialNumber`（`urn:uuid:...`）。
+- `release.yml` 的 SBOM 证明步骤改用 `actions/attest@v4`（`sbom-path` 输入），不再使用已弃用的 `actions/attest-sbom@v4`。
+- 因 `v0.12.0` 标签受 ruleset 保护不可改写且其 Release workflow 失败于 SBOM 证明步骤，版本号统一升级为 `0.12.1` 并重新发布；`v0.12.0` 标签保留未动。
+- 最终发布件实测（`-SettleSeconds 4 -IdleSeconds 15`，原始数据 `docs/performance-baseline-v0.12.1.json`）：260 节点冷启动 859 ms、工作集 444.39 MB、私有内存 486.44 MB、空闲单核 CPU 2.604%；1000 节点暖启动 83 ms、工作集 540.58 MB、私有内存 578.85 MB、空闲单核 CPU 2.812%；发布 exe 20,010,496 字节（SHA-256 `5104914bff4b253109799d144a46e19c56fb1a88af369f8d6e381a8ac0dc7af9`）。
+
 ## v0.12.0 — 2026-12-21
 
 ### P0：依赖与仓库治理
@@ -27,7 +35,7 @@
 - `scripts/make-v2rayn-fixture.py` 支持 `--nodes N`（1–10000），按节点数生成确定性的分组/订阅与延迟数据，可复现 260 / 1000 节点夹具。
 - 新增 `scripts/benchmark-runtime.ps1`：使用 `GATEDOCK_CONFIG_DIR` 隔离配置目录、`GATEDOCK_AUTO_EXIT_MS` 自动退出，记录 260 / 1000 节点下冷启动到主窗口耗时、readyMs、GateDock + WebView2 进程树工作集/私有内存、空闲 CPU 时间/百分比、exe 大小与 SHA-256，输出 JSON。
 - Rust 新增 `GATEDOCK_CONFIG_DIR` 隔离配置目录与 `GATEDOCK_AUTO_EXIT_MS` 退出钩子，并将各模块 `app_config_dir` 统一改为 `crate::app_config_dir(&app)`。
-- 性能基线与后续继续挖掘项见 `docs/PERFORMANCE.md` 与 `docs/performance-baseline-v0.12.0.json`。实测（`-SettleSeconds 4 -IdleSeconds 15`）：260 节点冷启动 763 ms、工作集 445.89 MB、私有内存 491.45 MB、空闲单核 CPU 2.917%；1000 节点冷启动 134 ms（暖启动）、工作集 528.73 MB、私有内存 576.67 MB、空闲单核 CPU 3.750%；发布 exe 20,011,008 字节。
+- 性能基线与后续继续挖掘项见 `docs/PERFORMANCE.md` 与 `docs/performance-baseline-v0.12.1.json`。初测（临时构建，`-SettleSeconds 4 -IdleSeconds 15`）：260 节点冷启动 763 ms、工作集 445.89 MB、私有内存 491.45 MB、空闲单核 CPU 2.917%；1000 节点冷启动 134 ms（暖启动）、工作集 528.73 MB、私有内存 576.67 MB、空闲单核 CPU 3.750%；发布 exe 20,011,008 字节。该文件在 v0.12.1 中重命名并替换为最终发布件实测数据。
 - 验证结果：Rust 测试 **32 passed / 0 failed**（含 2 个新增测试）、前端单测 **17/17**、设计检查 0 error / 0 warning、视觉回归 10/10（基线已更新）、发布卫生扫描 117 文件通过。
 
 ### P2：首启向导与开源展示

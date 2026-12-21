@@ -4,7 +4,7 @@
 
 GateDock is a local-first desktop control console for proxy nodes, subscriptions and runtime health on Windows, built with **Tauri 2 + Rust + React + TypeScript + Vite**. It reads v2rayN 7.x local data as an optional compatibility mode and provides a standalone-core mode for sing-box / Mihomo / Xray with import, takeover and rollback.
 
-Current version: **v0.12.0**
+Current version: **v0.12.1**
 
 > **Unofficial / no affiliation notice**
 > GateDock is an independent open-source project and is **not affiliated with, endorsed by, sponsored by or partnered with** the v2rayN, sing-box, Mihomo or Xray projects, their maintainers or companies. Third-party names in the project name, UI and documentation are used only to describe compatibility targets, protocols or data formats; all trademarks and copyrights belong to their respective owners.
@@ -109,7 +109,7 @@ Visual regression uses `playwright-core` (no bundled browser); install with `npx
 - **Current public releases are unsigned builds**: without a commercial code-signing certificate, `release.yml` still produces a Windows x64 executable without an Authenticode signature. SmartScreen may show "Windows protected your PC" or "Unknown publisher" — common for unsigned / new publishers and **not** an indication of malware. Download from this repository's GitHub Releases and verify the checksum before running.
 - **Verify yourself**:
   ```powershell
-  certutil -hashfile .\GateDock-v0.12.0-windows-x64.exe SHA256
+  certutil -hashfile .\GateDock-v0.12.1-windows-x64.exe SHA256
   # compare with release/SHA256SUMS.txt or SHA256SUMS.txt attached to the Release
   pwsh -File scripts/verify-release.ps1 -ReleaseDir release
   ```
@@ -167,7 +167,7 @@ Public builds are currently unsigned. Verify the SHA-256 checksum and the GitHub
 No. There is no account, telemetry or cloud dependency. Diagnostics are redacted and only exported when you ask. History and health guard are off by default.
 
 **Why do macOS / Linux builds not have all features yet?**
-The `platform` abstraction layer and macOS CI compile check landed in v0.12.0, but TUN, system proxy, formal takeover, autostart and packaging/signing/notarization are Windows-first today. Track progress in [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
+The `platform` abstraction layer and macOS CI compile check landed in v0.12.1, but TUN, system proxy, formal takeover, autostart and packaging/signing/notarization are Windows-first today. Track progress in [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
 
 **Why is the `wintun.dll` license shown in the standalone settings?**
 TUN on Windows uses Wintun, which is distributed under GPL-2.0 with a specific exception for open-source projects. GateDock shows the origin and license notice and never downloads it silently; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -187,7 +187,7 @@ See [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md) for the full compar
 
 ## Cross-platform possibility
 
-v0.12.0 is still Windows-first, but the React + Tauri 2 frontend and most Rust logic are reusable. macOS can use a Tauri 2 desktop build plus the platform layer (CI now runs `cargo check` on macOS); Android requires a separate VPN Service and mobile core strategy and cannot reuse the desktop model directly. See [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
+v0.12.1 is still Windows-first, but the React + Tauri 2 frontend and most Rust logic are reusable. macOS can use a Tauri 2 desktop build plus the platform layer (CI now runs `cargo check` on macOS); Android requires a separate VPN Service and mobile core strategy and cannot reuse the desktop model directly. See [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
 
 ## Contributing and license
 
