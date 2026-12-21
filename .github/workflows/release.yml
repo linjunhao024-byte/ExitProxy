@@ -79,7 +79,7 @@ jobs:
         run: python scripts/generate-sbom.py --output release/sbom.cdx.json
 
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GateDock-windows-x64
           path: |
