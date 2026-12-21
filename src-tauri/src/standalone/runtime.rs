@@ -323,8 +323,33 @@ pub struct ConnectivityResult {
     pub proxy_port: u16,
 }
 
+fn core_version_cache() -> &'static Mutex<HashMap<PathBuf, ((u64, u64), String)>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, ((u64, u64), String)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub(super) fn clear_core_version_cache() {
+    if let Ok(mut guard) = core_version_cache().lock() {
+        guard.clear();
+    }
+}
+
 pub(super) fn core_version(exe: &Path) -> String {
-    if !exe.is_file() { return String::new(); }
+    let Ok(meta) = fs::metadata(exe) else { return String::new(); };
+    if !meta.is_file() { return String::new(); }
+    let key_path = fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
+    let mtime_nanos = meta.modified().ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let stamp = (mtime_nanos, meta.len());
+    if let Ok(guard) = core_version_cache().lock() {
+        if let Some((cached_stamp, version)) = guard.get(&key_path) {
+            if *cached_stamp == stamp {
+                return version.clone();
+            }
+        }
+    }
     let mut cmd = Command::new(exe);
     hide_window(&mut cmd);
     if exe.file_name().map(|n| n.to_string_lossy().eq_ignore_ascii_case("mihomo.exe")).unwrap_or(false) {
@@ -333,9 +358,19 @@ pub(super) fn core_version(exe: &Path) -> String {
         cmd.arg("version");
     }
     cmd.stdin(Stdio::null());
-    let Ok(out) = cmd.output() else { return String::new(); };
-    let text = String::from_utf8_lossy(&out.stdout);
-    text.lines().next().unwrap_or("").trim().to_string()
+    let version = match cmd.output() {
+        Ok(out) => String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string(),
+        Err(_) => String::new(),
+    };
+    if let Ok(mut guard) = core_version_cache().lock() {
+        guard.insert(key_path, (stamp, version.clone()));
+    }
+    version
 }
 
 pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: Option<String>) -> Result<StandaloneView, String> {

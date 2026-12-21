@@ -1,5 +1,14 @@
 # 更新日志
 
+## v0.13.1 — 2026-12-21
+
+### P2：资源占用优化
+- 内核版本探测缓存：`standalone::runtime::core_version` 现在按可执行文件规范路径 + 修改时间/文件大小缓存版本输出，独立模式视图刷新与内核来源列表不再反复启动短命内核子进程；内核安装、更新与回滚后主动清空缓存。
+- 完整包内置内核扫描节流：`ensure_bundled_cores` 在同一进程内对每个独立数据目录只检查/启用一次，减少后续 `standalone_root` 刷新时的重复文件系统探测；不会覆盖用户已有内核。
+
+### 文档
+- 更新 `docs/PERFORMANCE.md`（记录已落地优化与剩余 P2 方向）、`README.md`、`README.en.md`、`SECURITY.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE.md` 至 v0.13.1。
+
 ## v0.13.0 — 2026-12-21
 
 ### 完整包与内置内核
