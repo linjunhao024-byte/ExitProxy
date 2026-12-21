@@ -4,7 +4,7 @@
 
 GateDock is a local-first desktop control console for proxy nodes, subscriptions and runtime health on Windows, built with **Tauri 2 + Rust + React + TypeScript + Vite**. It reads v2rayN 7.x local data as an optional compatibility mode and provides a standalone-core mode for sing-box / Mihomo / Xray with import, takeover and rollback.
 
-Current version: **v0.13.0**
+Current version: **v0.13.1**
 
 > **Unofficial / no affiliation notice**
 > GateDock is an independent open-source project and is **not affiliated with, endorsed by, sponsored by or partnered with** the v2rayN, sing-box, Mihomo, Xray or Wintun / WireGuard projects, their maintainers or companies. Third-party names in the project name, UI and documentation are used only to describe compatibility targets, protocols, data formats or bundled-component origins; all trademarks and copyrights belong to their respective owners.
@@ -126,11 +126,11 @@ The full package never modifies third-party binaries: sing-box and Wintun are ve
 - **Current public releases are unsigned builds**: without a commercial code-signing certificate, `release.yml` still produces a Windows x64 executable without an Authenticode signature. SmartScreen may show "Windows protected your PC" or "Unknown publisher" — common for unsigned / new publishers and **not** an indication of malware. Download from this repository's GitHub Releases and verify the checksum before running.
 - **Verify yourself**:
   ```powershell
-  certutil -hashfile .\GateDock-v0.13.0-windows-x64.exe SHA256
-  certutil -hashfile .\GateDock-v0.13.0-windows-x64-full.zip SHA256
+  certutil -hashfile .\GateDock-v0.13.1-windows-x64.exe SHA256
+  certutil -hashfile .\GateDock-v0.13.1-windows-x64-full.zip SHA256
   # compare with release/SHA256SUMS.txt or SHA256SUMS.txt attached to the Release
-  pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v0.13.0-windows-x64.exe
-  pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v0.13.0-windows-x64-full.zip
+  pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v0.13.1-windows-x64.exe
+  pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v0.13.1-windows-x64-full.zip
   ```
 - **Trust source**: only download from this repository's GitHub Releases or build from source; do not use repacked builds from cloud drives, chat groups or third-party mirrors. If the checksum differs, delete the file and report via GitHub Issues.
 - **If you continue**: after confirming checksum and source, choose "More info → Run anyway" in SmartScreen; enterprise environments should configure code-signing policy or allow lists.
@@ -190,7 +190,7 @@ Public builds are currently unsigned. Verify the SHA-256 checksum and the GitHub
 No. There is no account, telemetry or cloud dependency. Diagnostics are redacted and only exported when you ask. History and health guard are off by default.
 
 **Why do macOS / Linux builds not have all features yet?**
-The `platform` abstraction layer and macOS CI compile check remain in v0.13.0, but TUN, system proxy, formal takeover, autostart and packaging/signing/notarization are Windows-first today. Track progress in [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
+The `platform` abstraction layer and macOS CI compile check remain in v0.13.1, but TUN, system proxy, formal takeover, autostart and packaging/signing/notarization are Windows-first today. Track progress in [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
 
 **Why is the `wintun.dll` license shown in the standalone settings?**
 TUN on Windows uses Wintun, distributed under the **Wintun Prebuilt Binaries License** (redistribution alongside software that uses it only via its public API is permitted, while reverse engineering, modification and standalone redistribution are restricted). The full package bundles only the unmodified official `wintun.dll` with the full license text; the lite package does not bundle it. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -210,7 +210,7 @@ See [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md) for the full compar
 
 ## Cross-platform possibility
 
-v0.13.0 is still Windows-first, but the React + Tauri 2 frontend and most Rust logic are reusable. macOS can use a Tauri 2 desktop build plus the platform layer (CI now runs `cargo check` on macOS); Android requires a separate VPN Service and mobile core strategy and cannot reuse the desktop model directly. The full-package approach can be reused for future macOS / Android distributions (with platform-specific sing-box builds and TUN components), but each platform still needs its own TUN, system-proxy, signing/notarization and packaging/store flow. See [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
+v0.13.1 is still Windows-first, but the React + Tauri 2 frontend and most Rust logic are reusable. macOS can use a Tauri 2 desktop build plus the platform layer (CI now runs `cargo check` on macOS); Android requires a separate VPN Service and mobile core strategy and cannot reuse the desktop model directly. The full-package approach can be reused for future macOS / Android distributions (with platform-specific sing-box builds and TUN components), but each platform still needs its own TUN, system-proxy, signing/notarization and packaging/store flow. See [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md).
 
 ## Contributing and license
 

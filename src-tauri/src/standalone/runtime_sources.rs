@@ -342,6 +342,7 @@ fn install_prepared_dir(
         prune_backups(&mut state, &cores_dir, &def.core);
     }
     save_state(data_root, &state)?;
+    clear_core_version_cache();
     Ok(build_source_view(data_root, def, &state))
 }
 
@@ -498,7 +499,17 @@ fn provision_bundled_wintun(data_root: &Path) -> Result<(), String> {
 /// 完整包首次启动时，把随包附带的固定版本内核复制到独立数据目录。
 /// 已存在任何版本的内核时不覆盖，避免悄悄回退用户主动安装的新版本。
 pub(super) fn ensure_bundled_cores(data_root: &Path) -> Vec<String> {
+    static CHECKED: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
     let mut provisioned = Vec::new();
+    {
+        let key = fs::canonicalize(data_root).unwrap_or_else(|_| data_root.to_path_buf());
+        let Ok(mut checked) = CHECKED.get_or_init(|| Mutex::new(HashSet::new())).lock() else {
+            return provisioned;
+        };
+        if !checked.insert(key) {
+            return provisioned;
+        }
+    }
     let Ok(manifest) = manifest() else {
         return provisioned;
     };
@@ -982,6 +993,7 @@ pub(super) fn rollback_runtime_source(data_root: &Path, source_id: &str) -> Resu
         state.installed.remove(&def.core);
     }
     save_state(data_root, &state)?;
+    clear_core_version_cache();
     Ok(build_source_view(data_root, def, &state))
 }
 
