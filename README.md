@@ -1,21 +1,34 @@
 # GateDock
 
+[English](README.en.md) · **简体中文**
+
 一个面向 Windows 的本地代理节点、订阅与运行状态桌面控制台，使用 **Tauri 2 + Rust + React + TypeScript + Vite** 构建。兼容读取 v2rayN 7.x 的本地数据目录，并提供独立内核（sing-box / Mihomo / Xray）导入、接管与回滚能力。
 
-当前版本：**v0.11.1**
+当前版本：**v0.12.0**
 
 > **非官方关联声明**  
 > GateDock 是独立开源项目，与 v2rayN、sing-box、Mihomo、Xray 等项目的官方团队、维护者或公司**没有隶属、合作、赞助或背书关系**。项目名称、界面与文档中出现的第三方名称仅用于说明兼容目标或协议/数据格式；相关商标与版权归各自权利人所有。  
 > 本项目不随源码分发上述第三方二进制程序；如需在独立内核模式中使用 sing-box / Mihomo / Xray，请从官方渠道获取并遵守各自许可证。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md)。
 
+## 截图
+
+| 主界面 | 独立内核与来源管理 | 首启向导 |
+| --- | --- | --- |
+| ![主界面](docs/assets/screenshot-main.png) | ![独立内核](docs/assets/screenshot-standalone.png) | ![首启向导](docs/assets/screenshot-onboarding.png) |
+
+截图由浏览器预览模式（`?preview=1`）的样例数据生成，不含真实节点或个人信息；可用 `npm run screenshots:readme` 重新生成。动态 GIF 演示计划在后续版本补充。
+
 ## 亮点
 
 - **主模式兼容 v2rayN 数据**：只读 `guiConfigs/guiNDB.db` 与 `guiNConfig.json`，展示节点、活动节点、代理端口、TUN、系统代理和路由状态；所有写操作（切换节点、编辑/移动/启停/删除路由规则）先自动备份，保留未知高级字段。
 - **独立内核模式**：直接驱动 sing-box（主力）、Mihomo / Clash Meta（Clash 融合）与 Xray（适配器），支持 VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC v5 / AnyTLS；支持策略组、规则提供者、订阅导入、正式接管与一键回滚。
+- **独立内核管理器**：按内置 SHA-256 清单校验官方 sing-box / Xray-core / Mihomo 发布包，支持镜像前缀或 `{url}` 模板下载、离线 `.zip` 导入、原子替换与最多 3 份自动备份、版本切换/回滚，并在界面显示 `wintun.dll` 的 GPL-2.0 许可与本地检测状态。
+- **首启向导**：首次启动引导选择主模式（v2rayN 数据目录）或独立内核模式，说明本地优先、写前备份与可回滚原则；可跳过且只显示一次，浏览器预览不弹出。
 - **诊断与运维**：一键体检 2.0（健康分级、P0/P1 优先处理清单、脱敏诊断包）、路由命中解释链、规则冲突体检、可选健康守护（维护窗口 / 自动回退 / 一键回滚）、活动连接聚合与批量处置、统一备份与恢复中心。
 - **统计与趋势**：实时流量双曲线（60s / 5min）、轻量流量条轮询、可选本地 SQLite 历史统计（延迟与核心可用率、故障时间线、CSV/JSON 导出与可复制简报）。
 - **桌面体验**：深色 / 浅色 / 跟随系统三态主题；关闭窗口最小化到托盘；`Ctrl+Alt+V` 全局呼出；`Ctrl+K` 快捷命令面板；节点列表卡片/紧凑双密度与虚拟滚动；窄屏布局与键盘可访问性。
-- **安全基线**：严格 CSP、最小 Tauri 权限集（仅 dialog / notification / core）、移除未使用的 fs/shell 插件、进程/网卡/运行中 v2rayN 路径探测改为原生 Win32 API（不拉起 PowerShell/tasklist 子进程）、事件驱动配置监视与合并健康巡检、发布校验和与可选代码签名流程。
+- **安全与供应链基线**：严格 CSP、最小 Tauri 权限集（仅 dialog / notification / core）、原生 Win32 API 进程/网卡探测、事件驱动配置监视与合并健康巡检；发布产物含 SHA-256、可选 Authenticode 签名、GitHub 构建来源证明与 SBOM 证明，配套 `scripts/verify-release.ps1` 校验脚本；`main` 分支与 `v*` 标签受保护并启用 Secret Scanning / Push Protection。
+- **跨平台基础**：`src-tauri/src/platform.rs` 抽象进程、TUN 网卡、自启、系统代理与打开目录等平台差异；CI 增加 macOS 交叉编译检查。macOS 打包、签名/公证与完整接管/TUN 仍为后续工作。
 
 ## 文档导航
 
@@ -24,8 +37,8 @@
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 产品架构、模块划分、数据流、存储布局与跨平台抽象边界 |
 | [docs/V2RAYN-INTEGRATION.md](docs/V2RAYN-INTEGRATION.md) | 是否内嵌 / 集成 v2rayN 的方案对比与推荐路线 |
 | [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md) | macOS / Android 可行性、阻塞点与分阶段路线 |
-| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | v0.11.0 性能与资源占用优化说明及后续挖掘方向 |
-| [docs/RELEASE.md](docs/RELEASE.md) | 本地发布、CI 工作流、校验和、代码签名流程 |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | 性能与资源占用优化说明、基准方法、实测基线与后续挖掘方向 |
+| [docs/RELEASE.md](docs/RELEASE.md) | 本地发布、CI 工作流、校验和、代码签名、构建来源证明与验证 |
 | [SECURITY.md](SECURITY.md) | 安全策略、威胁模型、权限与漏洞上报 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 开发环境、提交规范与 PR 要求 |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 第三方组件与上游项目许可说明 |
@@ -49,7 +62,7 @@
 
 - **隔离运行**：默认使用 `127.0.0.1:20808`（HTTP/SOCKS 混合）与 `127.0.0.1:20814`（Clash API），TUN 与系统代理关闭，不触碰 v2rayN 的 10808/10814、TUN 和系统代理。
 - **独立存储**：`%APPDATA%\com.gatedock.app\standalone` 保存 `store.json`、`runtime/` 与 `rulesets/`；从 v2rayN 只读导入节点、路由、DNS/TUN 偏好与订阅，并把内核与规则集复制到独立目录。
-- **官方内核来源清单**：`src-tauri/runtime-sources.json` 内置 sing-box / Xray-core / Mihomo 官方发布地址、版本与 SHA-256 校验值（清单内嵌进程序并随 `standaloneGetView.runtimeSources` 返回）；`standalone_install_runtime_source` 通过 `curl.exe` 下载、逐字节 SHA-256 校验、`tar.exe` 解压，再以 `cores/.staging-*` 原子替换到 `cores/<core>`，旧内核自动保留最近 3 份备份；`standalone_rollback_runtime_source` 可一键回滚。校验失败会丢弃下载文件且不改动现有内核。
+- **官方内核来源清单**：`src-tauri/runtime-sources.json` 内置 sing-box / Xray-core / Mihomo 官方发布地址、版本与 SHA-256 校验值（清单内嵌进程序并随 `standaloneGetView.runtimeSources` 返回）；`standalone_install_runtime_source` 通过 `curl.exe` 下载、逐字节 SHA-256 校验、`tar.exe` 解压，再以 `cores/.staging-*` 原子替换到 `cores/<core>`，旧内核自动保留最近 3 份备份；`standalone_rollback_runtime_source` 可一键回滚。校验失败会丢弃下载文件且不改动现有内核。支持镜像前缀（`https://mirror.example/`）或模板（`https://mirror.example/?url={url}`）重写下载地址，也支持从本地 `.zip` 离线导入（先复制到运行时临时副本再校验安装，不改动用户原文件）；设置页展示 `wintun.dll` 的 GPL-2.0 许可提示与本地检测状态。
 - **完整管理**：节点 CRUD 与分享链接解析；Clash YAML / Base64 订阅；路由规则 CRUD 与排序启停；DNS（直连 / 远程 / Bootstrap / FakeIP）；TUN 模式；Mihomo 策略组与 `file` / `http` 规则提供者；策略组批量测速；隔离配置校验与实机自测。
 - **正式接管与回滚**：校验通过后备份原独立配置与系统代理，优雅关闭 v2rayN，切换到 10808/10814 并启用 TUN / 系统代理；失败自动恢复；支持一键回滚到隔离模式。TUN 自动路由排除 `100.64.0.0/10`，避免劫持 Tailscale 管理流量。
 - **内置自测**：`gatedock.exe --self-test <工作目录>` 校验 Clash 配置解析、YAML 订阅、三内核配置检查与 Mihomo 实机 API/链路/规则提供者；设置 `GATEDOCK_TUN_SMOKE=1` 可追加真实 TUN 烟测（兼容旧变量 `V2UI_TUN_SMOKE`）。
@@ -80,7 +93,7 @@ npm run test:visual -- --update   # 重建视觉基线
 - **不杀进程**：重启 v2rayN 使用正常关闭主窗口流程（`CloseMainWindow`），超时取消，不强杀。
 - **开机自启**：写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GateDock`，值为 `"<当前 exe 路径>" --minimized`；升级时会自动清理旧键 `ExitProxy` 与 `V2rayN-WebUI`。可在顶栏或托盘菜单关闭。
 - **权限与 CSP**：Tauri capability 仅授权 `core:default`、`dialog:default`、`notification:default`；未使用 `fs` / `shell` 插件已移除；生产 CSP 禁止内联脚本与 `object-src`，主题初始化已外置为 `src/theme-boot.ts`。
-- **发布安全**：CI 执行类型检查、单测、设计与构建检查、Rust 测试；发布产物生成 `SHA256SUMS`，支持通过证书密钥对 exe 进行 Authenticode 签名（未配置证书时构建为未签名，见 [docs/RELEASE.md](docs/RELEASE.md)）。
+- **发布安全**：CI 执行类型检查、单测、设计与构建检查、Rust 测试，并在 macOS 上做交叉编译检查；发布产物生成 `SHA256SUMS`，支持通过证书密钥对 exe 进行 Authenticode 签名（未配置证书时构建为未签名），并附加 GitHub 构建来源证明与 SBOM 证明；`scripts/verify-release.ps1` 可校验本地资产、签名状态与 `gh attestation verify`。详见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ## 未签名发布、校验与 SmartScreen 说明
 
@@ -88,12 +101,14 @@ npm run test:visual -- --update   # 重建视觉基线
 - **如何自行校验**：
   ```powershell
   # 在下载目录执行（路径以实际为准）
-  certutil -hashfile .\GateDock-v0.11.1-windows-x64.exe SHA256
+  certutil -hashfile .\GateDock-v0.12.0-windows-x64.exe SHA256
   # 与 release/SHA256SUMS.txt 或 Release 页面附带的 SHA256SUMS.txt 对照，必须完全一致
+  pwsh -File scripts/verify-release.ps1 -ReleaseDir release
   ```
 - **信任来源**：只从本仓库的 GitHub Releases 或源码自行构建；不要从网盘、群聊或第三方镜像下载二次打包版本。若校验和不一致，请立即删除文件并通过 GitHub Issues 反馈。
 - **如果要继续运行**：确认校验和与来源无误后，可在 SmartScreen 提示中选择“更多信息 → 仍要运行”；企业环境请自行配置代码签名策略或允许列表。
-- **项目维护者说明**：代码签名需要付费证书与私钥保管流程，本项目当前未承诺提供签名构建；`release.yml` 已预留 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD` / `WINDOWS_CERT_THUMBPRINT` 仓库 Secrets，配置后会自动签名并时间戳。详见 [docs/RELEASE.md](docs/RELEASE.md)。
+- **项目维护者说明**：代码签名需要付费证书与私钥保管流程，本项目当前未承诺提供签名构建；`release.yml` 已预留 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`（可选 `WINDOWS_TIMESTAMP_URL`）仓库 Secrets，配置后会自动签名并时间戳。详见 [docs/RELEASE.md](docs/RELEASE.md)。
+- **仓库安全控制**：`main` 分支要求 `build-and-test` 检查、PR 合并、管理员同样受限且禁止强推/删除；`v*` 标签通过 ruleset 防止更新/删除/强推；Secret Scanning 与 Push Protection 已启用。非提供商模式扫描与有效性检查受当前公开仓库套餐限制，已在文档中标注为已知限制。
 - **SBOM 与依赖审计**：每次 CI 生成 CycloneDX 1.5 格式 `sbom.cdx.json` 作为工作流产物；发布流程会将 SBOM 与 exe、`SHA256SUMS.txt` 一并附到 GitHub Release。CI 另有报告性质的 `npm audit` 与 `cargo audit` 任务，结果供维护者复核。
 
 ## 开发与构建
@@ -108,12 +123,15 @@ npm run build
 Set-Location src-tauri
 cargo build --release --features tauri/custom-protocol --locked
 
-# 生成隐私安全的最小 v2rayN 测试夹具（不含个人路径/节点）
-python scripts/make-v2rayn-fixture.py "$env:TEMP\v2rayN-fixture"
+# 生成隐私安全的最小 v2rayN 测试夹具（不含个人路径/节点），支持 --nodes N
+python scripts/make-v2rayn-fixture.py "$env:TEMP\v2rayN-fixture" --nodes 260
 $env:GATEDOCK_TEST_V2RAYN_DIR = "$env:TEMP\v2rayN-fixture"
 
 # Rust 测试（带夹具后会实际执行路由/体检/导入等集成用例）
 cargo test --release --features tauri/custom-protocol --locked -- --test-threads=1
+
+# 运行时性能基准（260 / 1000 节点，隔离配置目录，输出 JSON）
+pwsh -File scripts/benchmark-runtime.ps1 -ExePath .\src-tauri\target\release\gatedock.exe
 
 # 生成 CycloneDX SBOM
 python scripts/generate-sbom.py --output release/sbom.cdx.json
@@ -138,7 +156,30 @@ pwsh -File scripts/release-windows.ps1
 
 ## 跨平台可能性
 
-当前 v0.11.1 是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用。macOS 可通过 Tauri 2 桌面端 + 平台适配层实现；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+当前 v0.12.0 仍是 Windows 优先实现，但前端（React + Tauri 2）与大部分 Rust 逻辑可复用，并已落地 `platform` 抽象层与 macOS CI 编译检查。macOS 完整打包、签名/公证与系统代理/TUN/正式接管仍未完成；Android 需要单独的 VPN Service 与移动端内核方案，不能直接照搬桌面模式。详见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+
+## 常见问题（FAQ）
+
+**GateDock 是 v2rayN 官方客户端或分支吗？**
+不是。GateDock 是独立开源项目，只提供可选的 v2rayN 7.x 本地数据只读兼容模式，不内嵌 v2rayN，也不隶属于 v2rayN 或获得其官方背书。
+
+**必须安装 v2rayN 吗？**
+不是。独立内核模式可直接管理 sing-box / Mihomo / Xray，并支持校验下载官方内核或离线导入 zip；主模式仅面向已在 Windows 安装 v2rayN 7.x 的用户。
+
+**为什么 Windows 会提示 SmartScreen 未知发布者？**
+当前公开发布为未签名构建。运行前请核对 SHA-256 并用 `scripts/verify-release.ps1` 验证 GitHub 构建来源证明，详见上文。
+
+**会上传遥测、订阅或节点吗？**
+不会。项目没有账号、遥测或云端依赖；诊断包在导出前会脱敏。历史统计与健康守护默认关闭。
+
+**为什么 macOS / Linux 还不能使用全部功能？**
+v0.12.0 已加入 `platform` 抽象层与 macOS 编译检查，但 TUN、系统代理、正式接管、自启与打包签名目前仍以 Windows 为先，进展见 [docs/CROSS-PLATFORM.md](docs/CROSS-PLATFORM.md)。
+
+**独立内核设置里为什么显示 `wintun.dll` 许可？**
+Windows 上的 TUN 使用 Wintun，其分发采用 GPL-2.0 与开源项目例外条款；界面会展示来源与许可提示，不会静默下载，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+**如何报告安全问题？**
+请按 [SECURITY.md](SECURITY.md) 使用 GitHub 私密漏洞报告，不要在公开 Issue 中披露利用细节。
 
 ## 贡献与许可
 

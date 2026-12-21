@@ -634,6 +634,38 @@ export interface HistoryStats {
   nodes: HistoryLatencyNode[];
 }
 
+export interface RuntimeSourceRecord {
+  id: string;
+  version: string;
+  asset: string;
+  sha256: string;
+  url: string;
+  installedAt: number;
+}
+
+export interface RuntimeSourceView {
+  id: string;
+  name: string;
+  version: string;
+  core: string;
+  asset: string;
+  url: string;
+  sha256: string;
+  exe: string;
+  license: string;
+  project: string;
+  installed: boolean;
+  executablePath: string;
+  installedVersion: string;
+  installedSha256: string;
+  installedRecord?: RuntimeSourceRecord | null;
+  matchesManifestVersion: boolean;
+  backupAvailable: boolean;
+  backupVersion: string;
+  backupPath: string;
+  backupCount: number;
+}
+
 export interface StandaloneAssets {
   singBox: boolean;
   xray: boolean;
@@ -677,6 +709,7 @@ export interface StandaloneView {
   proxyPort: number;
   clashPort: number;
   runtime: StandaloneRuntimeView;
+  runtimeSources: RuntimeSourceView[];
   configOk?: boolean | null;
   configMessage: string;
   assets: StandaloneAssets;

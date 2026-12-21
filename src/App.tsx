@@ -37,6 +37,7 @@ import BackupCenterPanel from "./components/BackupCenterPanel";
 import HistoryPanel from "./components/HistoryPanel";
 import GuardPanel from "./components/GuardPanel";
 import CommandPalette from "./components/CommandPalette";
+import OnboardingWizard from "./components/OnboardingWizard";
 import VirtualNodeGrid from "./components/VirtualNodeGrid";
 import VirtualNodeList from "./components/VirtualNodeList";
 import NodeTableRow, { NodeTableHeader } from "./components/NodeTableRow";
@@ -143,6 +144,7 @@ function App() {
   const [routingPrefill, setRoutingPrefill] = useState("");
   const [routingDiag, setRoutingDiag] = useState<{ target: string; port: string } | null>(null);
   const [autostart, setAutostart] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const toastTimer = useRef<number | null>(null);
   const configPathRef = useRef("");
   const autoRefreshing = useRef(false);
@@ -199,6 +201,30 @@ function App() {
       if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    if (new URLSearchParams(window.location.search).get("onboarding") === "1") {
+      setOnboardingOpen(true);
+      return;
+    }
+    if ((window as unknown as { __GATEDOCK_PREVIEW__?: boolean }).__GATEDOCK_PREVIEW__) return;
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    try {
+      if (!localStorage.getItem("gatedock-onboarding-v1")) setOnboardingOpen(true);
+    } catch {
+      // localStorage unavailable: don't block startup with the wizard
+    }
+  }, [loading]);
+
+  function dismissOnboarding() {
+    setOnboardingOpen(false);
+    try {
+      localStorage.setItem("gatedock-onboarding-v1", "1");
+    } catch {
+      // ignore storage failures
+    }
+  }
 
   useEffect(() => {
     void bootstrap();
@@ -1072,6 +1098,19 @@ function App() {
             />
           </Suspense>
         )}
+        {onboardingOpen && (
+          <OnboardingWizard
+            onClose={dismissOnboarding}
+            onChooseFolder={() => {
+              dismissOnboarding();
+              void chooseFolder();
+            }}
+            onOpenStandalone={() => {
+              dismissOnboarding();
+              setActivePanel("standalone");
+            }}
+          />
+        )}
         {toast && (
           <div className="toast" role="status">
             {toast}
@@ -1643,6 +1682,20 @@ function App() {
           onToggleAutostart={() => {
             setPaletteOpen(false);
             void toggleAutostart();
+          }}
+        />
+      )}
+
+      {onboardingOpen && (
+        <OnboardingWizard
+          onClose={dismissOnboarding}
+          onChooseFolder={() => {
+            dismissOnboarding();
+            void chooseFolder();
+          }}
+          onOpenStandalone={() => {
+            dismissOnboarding();
+            setActivePanel("standalone");
           }}
         />
       )}

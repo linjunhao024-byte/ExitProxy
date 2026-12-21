@@ -631,7 +631,7 @@ pub(super) fn spawn_history_recorder(app: tauri::AppHandle) {
             if EXITING.load(Ordering::SeqCst) {
                 break;
             }
-            if let Ok(dir) = app.path().app_config_dir() {
+            if let Some(dir) = crate::app_config_dir(&app) {
                 if load_settings(&dir).enabled {
                     if let Some(root) = current_watch_root() {
                         let snapshot = build_traffic_snapshot(&root, true);
@@ -657,9 +657,7 @@ pub(super) fn spawn_history_recorder(app: tauri::AppHandle) {
 }
 
 fn history_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_config_dir()
-        .map_err(|e| format!("无法定位应用配置目录：{e}"))
+    crate::app_config_dir(app).ok_or_else(|| "无法定位应用配置目录".to_string())
 }
 
 #[tauri::command]

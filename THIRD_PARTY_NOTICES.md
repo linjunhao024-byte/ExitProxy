@@ -34,7 +34,7 @@ GateDock can read data from, launch, or copy binaries belonging to the following
 | sing-box | GPL-3.0 | Independent core used by standalone mode if the user supplies it. |
 | Mihomo (Clash Meta) | GPL-3.0 | Independent core used by standalone mode if the user supplies it. |
 | Xray-core | MPL-2.0 | Adapter core used by standalone mode if the user supplies it. |
-| Wintun (`wintun.dll`) | GPL-2.0 | TUN driver DLL copied from a user's local installation when standalone mode prepares its runtime; not shipped in this repository. |
+| Wintun (`wintun.dll`) | GPL-2.0 (with the upstream Wintun open-source exception) | TUN driver DLL copied from a user's local installation when standalone mode prepares its runtime; not shipped in this repository. The standalone settings UI shows this license/origin notice and local detection status; TUN is optional and off by default. |
 | GeoIP / GeoSite data (`geoip.dat`, `geosite.dat`, `.srs` rulesets) | Upstream data licenses | Copied from the user's local installation or downloaded from upstream rule providers. |
 
 **Distribution caution:** if you publish a binary package that bundles any GPL-3.0 upstream executable (for example v2rayN, sing-box, or Mihomo), you must comply with that project's license, including providing the corresponding source and license notices. The recommended approach is to keep upstream binaries as user-supplied external dependencies and verify checksums when downloading from official release channels.
@@ -43,4 +43,4 @@ GateDock can read data from, launch, or copy binaries belonging to the following
 
 "v2rayN", "sing-box", "Mihomo", "Clash", "Xray", and other names are used solely to identify compatibility targets or data formats. All trademarks remain the property of their respective owners.
 
-_Last updated: 2026-12-21 (v0.11.1)_
+_Last updated: 2026-12-21 (v0.12.0)_

@@ -1,5 +1,6 @@
 import { AlertTriangle, Loader2, Save, ShieldCheck } from "lucide-react";
 import type { StandaloneController } from "./useStandaloneController";
+import RuntimeSourcesCard from "./RuntimeSourcesCard";
 
 export default function SettingsTab({ c }: { c: StandaloneController }) {
   const view = c.view;
@@ -169,6 +170,7 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
                 </button>
               </div>
             </form>
+            <RuntimeSourcesCard c={c} />
     </>
   );
 }

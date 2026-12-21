@@ -709,6 +709,71 @@ function makeStandaloneView(): StandaloneView {
     configOk: true,
     configMessage: "配置校验通过（样例）",
     assets: { singBox: true, xray: true, mihomo: true, clashMmdb: true, wintun: true, geoData: true, rulesets: 2 },
+    runtimeSources: [
+      {
+        id: "sing-box",
+        name: "sing-box",
+        version: "v1.14.10",
+        core: "sing-box",
+        asset: "sing-box-1.14.10-windows-amd64.zip",
+        url: "https://github.com/SagerNet/sing-box/releases/download/v1.14.10/sing-box-1.14.10-windows-amd64.zip",
+        sha256: "d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77",
+        exe: "sing-box.exe",
+        license: "GPL-3.0-or-later",
+        project: "https://github.com/SagerNet/sing-box",
+        installed: true,
+        executablePath: `${dataDir}\\cores\\sing-box\\sing-box.exe`,
+        installedVersion: "1.14.10-demo",
+        installedSha256: "d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77",
+        matchesManifestVersion: true,
+        backupAvailable: true,
+        backupVersion: "v1.14.9",
+        backupPath: `${dataDir}\\cores\\.backup-sing-box-demo`,
+        backupCount: 1,
+      },
+      {
+        id: "xray",
+        name: "Xray-core",
+        version: "v26.11.9",
+        core: "xray",
+        asset: "Xray-windows-64.zip",
+        url: "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip",
+        sha256: "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d",
+        exe: "xray.exe",
+        license: "MPL-2.0",
+        project: "https://github.com/XTLS/Xray-core",
+        installed: true,
+        executablePath: `${dataDir}\\cores\\xray\\xray.exe`,
+        installedVersion: "26.11.9-demo",
+        installedSha256: "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d",
+        matchesManifestVersion: true,
+        backupAvailable: false,
+        backupVersion: "",
+        backupPath: "",
+        backupCount: 0,
+      },
+      {
+        id: "mihomo",
+        name: "Mihomo (Clash Meta)",
+        version: "v1.19.35",
+        core: "mihomo",
+        asset: "mihomo-windows-amd64-v1.19.35.zip",
+        url: "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-windows-amd64-v1.19.35.zip",
+        sha256: "802bfedf75c9ae55dbf8140941467dffb38750e802a2332dc3f6ad66fc436a18",
+        exe: "mihomo.exe",
+        license: "GPL-3.0-or-later",
+        project: "https://github.com/MetaCubeX/mihomo",
+        installed: false,
+        executablePath: `${dataDir}\\cores\\mihomo\\mihomo.exe`,
+        installedVersion: "",
+        installedSha256: "",
+        matchesManifestVersion: false,
+        backupAvailable: false,
+        backupVersion: "",
+        backupPath: "",
+        backupCount: 0,
+      },
+    ],
     warnings: [],
   };
 }
@@ -1655,6 +1720,12 @@ function handleCommand(cmd: string, payload: unknown): unknown {
     case "standalone_takeover_start":
     case "standalone_takeover_stop":
     case "standalone_set_system_proxy":
+      return makeStandaloneView();
+    case "standalone_runtime_sources":
+      return makeStandaloneView().runtimeSources;
+    case "standalone_install_runtime_source":
+    case "standalone_import_runtime_archive":
+    case "standalone_rollback_runtime_source":
       return makeStandaloneView();
     case "standalone_restart_elevated":
       return "预览模式不执行提权重启";

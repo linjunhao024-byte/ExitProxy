@@ -609,10 +609,7 @@ pub async fn standalone_takeover_rollback(app: tauri::AppHandle) -> Result<Stand
 pub fn standalone_open_data_dir(app: tauri::AppHandle) -> Result<String, String> {
     let root = standalone_root(&app)?;
     fs::create_dir_all(&root).map_err(|e| format!("创建独立数据目录失败：{e}"))?;
-    let mut cmd = Command::new("explorer.exe");
-    hide_window(&mut cmd);
-    cmd.arg(&root);
-    let _ = cmd.spawn();
+    crate::platform::open_path(&root)?;
     Ok(root.to_string_lossy().to_string())
 }
 

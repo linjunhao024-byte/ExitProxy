@@ -581,10 +581,8 @@ fn rule_from_value(v: &Value, idx: usize) -> StandaloneRule {
 }
 
 fn standalone_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let base = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("无法定位应用配置目录：{e}"))?;
+    let base = crate::app_config_dir(app)
+        .ok_or_else(|| "无法定位应用配置目录".to_string())?;
     Ok(base.join("standalone"))
 }
 
@@ -802,7 +800,7 @@ fn tcp_proxy_probe(port: u16) -> Result<u32, String> {
 }
 
 fn run_curl_text(args: &[String]) -> Result<String, String> {
-    let mut cmd = Command::new("curl.exe");
+    let mut cmd = Command::new(crate::platform::curl_program());
     hide_window(&mut cmd);
     cmd.args(args).stdin(Stdio::null());
     let out = cmd.output().map_err(|e| format!("调用 curl.exe 失败：{e}"))?;
