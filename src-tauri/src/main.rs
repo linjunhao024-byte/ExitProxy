@@ -19,6 +19,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
 mod standalone;
+mod platform;
 
 #[path = "main_probe.rs"]
 mod probe;
@@ -338,7 +339,7 @@ struct SavedSettings {
     window_height: Option<u32>,
 }
 
-fn hide_window(cmd: &mut Command) {
+pub(crate) fn hide_window(cmd: &mut Command) {
     #[cfg(target_os = "windows")]
     {
         cmd.creation_flags(CREATE_NO_WINDOW);
@@ -481,9 +482,23 @@ fn find_legacy_app_data_dir(base_dir: &Path, new_dir: &Path) -> Option<PathBuf> 
         .find(|dir| dir.is_dir() && dir.as_path() != new_dir)
 }
 
+/// Resolves the per-user application config directory.
+/// `GATEDOCK_CONFIG_DIR` provides an isolated directory for benchmarks and automated tests.
+pub(crate) fn app_config_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("GATEDOCK_CONFIG_DIR") {
+        if !dir.is_empty() {
+            return Some(PathBuf::from(dir));
+        }
+    }
+    app.path().app_config_dir().ok()
+}
+
 fn migrate_legacy_app_data(app: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
     {
+        if std::env::var_os("GATEDOCK_CONFIG_DIR").is_some() {
+            return;
+        }
         let Ok(new_dir) = app.path().app_config_dir() else {
             return;
         };
@@ -516,7 +531,7 @@ fn migrate_legacy_app_data(app: &tauri::AppHandle) {
 }
 
 fn settings_file(app: &tauri::AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|dir| dir.join("settings.json"))
+    app_config_dir(app).map(|dir| dir.join("settings.json"))
 }
 
 fn read_settings(app: &tauri::AppHandle) -> SavedSettings {
@@ -662,25 +677,8 @@ fn running_v2rayn_dir() -> Option<PathBuf> {
 
 #[cfg(not(target_os = "windows"))]
 fn running_v2rayn_dir() -> Option<PathBuf> {
-    let mut cmd = Command::new("powershell.exe");
-    hide_window(&mut cmd);
-    cmd.args([
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "(Get-Process v2rayN -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-    ]);
-    let out = cmd.output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if text.is_empty() {
-        return None;
-    }
-    let root = Path::new(&text).parent()?.to_path_buf();
-    if has_v2rayn_data(&root) {
-        Some(root)
-    } else {
-        None
-    }
+    // v2rayN is a Windows desktop application; other platforms use the standalone runtime.
+    None
 }
 
 fn scan_v2rayn_candidates() -> Vec<(u64, PathBuf)> {
@@ -1018,102 +1016,12 @@ fn is_port_listening(port: u16) -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(160)).is_ok()
 }
 
-#[cfg(target_os = "windows")]
-fn wide_z_to_lower(buf: &[u16]) -> String {
-    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    String::from_utf16_lossy(&buf[..len]).to_lowercase()
-}
-
-/// 使用 Toolhelp 快照枚举进程，替代每次拉起 tasklist.exe（省去控制台子进程开销）。
-#[cfg(target_os = "windows")]
 fn is_process_running(image_name: &str) -> bool {
-    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
-        TH32CS_SNAPPROCESS,
-    };
-    unsafe {
-        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snapshot == INVALID_HANDLE_VALUE {
-            return false;
-        }
-        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
-        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
-        let mut has_entry = Process32FirstW(snapshot, &mut entry) != 0;
-        while has_entry {
-            let len = entry
-                .szExeFile
-                .iter()
-                .position(|&c| c == 0)
-                .unwrap_or(entry.szExeFile.len());
-            if let Ok(name) = String::from_utf16(&entry.szExeFile[..len]) {
-                if name.eq_ignore_ascii_case(image_name) {
-                    CloseHandle(snapshot);
-                    return true;
-                }
-            }
-            has_entry = Process32NextW(snapshot, &mut entry) != 0;
-        }
-        CloseHandle(snapshot);
-        false
-    }
+    platform::is_process_running(image_name)
 }
 
-#[cfg(not(target_os = "windows"))]
-fn is_process_running(image_name: &str) -> bool {
-    let mut cmd = Command::new("tasklist.exe");
-    hide_window(&mut cmd);
-    cmd.args(["/FI", &format!("IMAGENAME eq {}", image_name), "/NH"]);
-    let Ok(out) = cmd.output() else {
-        return false;
-    };
-    String::from_utf8_lossy(&out.stdout)
-        .to_lowercase()
-        .contains(&image_name.to_lowercase())
-}
-
-/// 使用 IP Helper 直接枚举网卡别名/描述，替代拉起 ipconfig.exe。
-#[cfg(target_os = "windows")]
 fn is_tun_adapter_present() -> bool {
-    use windows_sys::Win32::NetworkManagement::IpHelper::{
-        FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2,
-    };
-    let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
-    unsafe {
-        if GetIfTable2(&mut table) != 0 || table.is_null() {
-            return false;
-        }
-        let entries = &*table;
-        let rows = std::slice::from_raw_parts(
-            entries.Table.as_ptr() as *const MIB_IF_ROW2,
-            entries.NumEntries as usize,
-        );
-        let mut present = false;
-        for row in rows {
-            let alias = wide_z_to_lower(&row.Alias);
-            let description = wide_z_to_lower(&row.Description);
-            if ["singbox_tun", "sing-tun", "wintun", "v2ui_tun"]
-                .iter()
-                .any(|keyword| alias.contains(keyword) || description.contains(keyword))
-            {
-                present = true;
-                break;
-            }
-        }
-        FreeMibTable(table as *const std::ffi::c_void);
-        present
-    }
-}
-
-#[cfg(not(target_os = "windows"))]
-fn is_tun_adapter_present() -> bool {
-    let mut cmd = Command::new("ipconfig.exe");
-    hide_window(&mut cmd);
-    let Ok(out) = cmd.output() else {
-        return false;
-    };
-    let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
-    text.contains("singbox_tun") || text.contains("sing-tun") || text.contains("wintun") || text.contains("v2ui_tun")
+    platform::is_tun_adapter_present()
 }
 
 fn read_runtime_config(root: &Path) -> Option<Value> {
@@ -1330,10 +1238,7 @@ fn open_config_dir(config_path: String) -> Result<(), String> {
     if !dir.is_dir() {
         return Err(format!("配置目录不存在：{}", dir.display()));
     }
-    Command::new("explorer.exe")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| format!("打开配置目录失败：{e}"))?;
+    platform::open_path(&dir).map_err(|e| format!("打开配置目录失败：{e}"))?;
     Ok(())
 }
 
@@ -1997,23 +1902,7 @@ fn listening_tcp_ports() -> Vec<(u16, u32)> {
 }
 
 fn process_names_by_pid() -> HashMap<u32, String> {
-    let mut cmd = Command::new("tasklist.exe");
-    hide_window(&mut cmd);
-    cmd.args(["/FO", "CSV", "/NH"]);
-    let Ok(output) = cmd.output() else {
-        return HashMap::new();
-    };
-    let text = String::from_utf8_lossy(&output.stdout);
-    let mut names = HashMap::new();
-    for line in text.lines() {
-        let mut cols = line.split("\",\"");
-        let Some(name) = cols.next() else { continue };
-        let Some(pid_text) = cols.next() else { continue };
-        if let Ok(pid) = pid_text.trim_matches('"').trim().parse::<u32>() {
-            names.insert(pid, name.trim_matches('"').to_lowercase());
-        }
-    }
-    names
+    platform::process_names_by_pid()
 }
 
 fn find_clash_api_port(root: &Path) -> Option<u16> {
@@ -2324,10 +2213,7 @@ fn open_logs_dir(config_path: String) -> Result<String, String> {
     if !dir.is_dir() {
         return Err(format!("未找到日志目录：{}", dir.display()));
     }
-    Command::new("explorer.exe")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| format!("打开日志目录失败：{e}"))?;
+    platform::open_path(&dir).map_err(|e| format!("打开日志目录失败：{e}"))?;
     Ok(dir.to_string_lossy().to_string())
 }
 
@@ -2426,98 +2312,20 @@ async fn export_url_batch_file(
     .map_err(|e| format!("导出网址批测结果失败：{e}"))?
 }
 
-fn autostart_value_exists(name: &str) -> bool {
-    let mut cmd = Command::new("reg.exe");
-    hide_window(&mut cmd);
-    cmd.args([
-        "query",
-        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-        "/v",
-        name,
-    ]);
-    cmd.output()
-        .map(|out| {
-            out.status.success()
-                && String::from_utf8_lossy(&out.stdout)
-                    .to_lowercase()
-                    .contains(&name.to_lowercase())
-        })
-        .unwrap_or(false)
-}
-
 fn autostart_enabled() -> bool {
-    autostart_value_exists(AUTOSTART_NAME)
-        || LEGACY_AUTOSTART_NAMES
-            .iter()
-            .any(|name| autostart_value_exists(name))
+    platform::autostart_enabled(AUTOSTART_NAME, LEGACY_AUTOSTART_NAMES)
 }
 
 fn cleanup_legacy_autostart() {
-    for name in LEGACY_AUTOSTART_NAMES {
-        delete_autostart_value_quietly(name);
-    }
-}
-
-fn delete_autostart_value_quietly(name: &str) {
-    let mut cmd = Command::new("reg.exe");
-    hide_window(&mut cmd);
-    cmd.args([
-        "delete",
-        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-        "/v",
-        name,
-        "/f",
-    ]);
-    let _ = cmd.output();
+    platform::cleanup_legacy_autostart(LEGACY_AUTOSTART_NAMES);
 }
 
 fn apply_autostart(enabled: bool) -> Result<bool, String> {
-    let mut cmd = Command::new("reg.exe");
-    hide_window(&mut cmd);
-    if enabled {
-        let exe = std::env::current_exe().map_err(|e| format!("无法定位当前程序路径：{e}"))?;
-        let value = format!("\"{}\" --minimized", exe.to_string_lossy());
-        cmd.args([
-            "add",
-            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-            "/v",
-            AUTOSTART_NAME,
-            "/t",
-            "REG_SZ",
-            "/d",
-            &value,
-            "/f",
-        ]);
-    } else {
-        cmd.args([
-            "delete",
-            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-            "/v",
-            AUTOSTART_NAME,
-            "/f",
-        ]);
-    }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("调用注册表工具失败：{e}"))?;
-    if enabled && !out.status.success() {
-        return Err(format!(
-            "设置开机自启失败：{}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    // 升级自旧品牌时清理旧注册表项，避免同一程序注册多条开机启动。
-    cleanup_legacy_autostart();
-    if !enabled && !out.status.success() && autostart_enabled() {
-        return Err(format!(
-            "取消开机自启失败：{}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
+    let result = platform::apply_autostart(enabled, AUTOSTART_NAME, LEGACY_AUTOSTART_NAMES)?;
     if let Some(item) = TRAY_AUTOSTART_ITEM.get() {
         let _ = item.set_checked(enabled);
     }
-    Ok(enabled)
+    Ok(result)
 }
 
 #[tauri::command]
@@ -2533,21 +2341,7 @@ fn set_autostart(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
 }
 
 fn windows_system_proxy_enabled() -> Option<bool> {
-    let mut cmd = Command::new("reg.exe");
-    hide_window(&mut cmd);
-    cmd.args(["query", r"HKCU\Internet Settings", "/v", "ProxyEnable"]);
-    let output = cmd.output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    for line in text.lines() {
-        if line.to_lowercase().contains("proxyenable") {
-            let token = line.split_whitespace().last()?;
-            return Some(token == "0x1" || token == "1");
-        }
-    }
-    None
+    platform::system_proxy_enabled()
 }
 
 #[derive(Default)]
@@ -2932,6 +2726,9 @@ fn spawn_health_monitor(app: tauri::AppHandle) {
 }
 
 fn close_v2rayn_gracefully() -> Result<(), String> {
+    if !cfg!(target_os = "windows") {
+        return Err("v2rayN 主模式仅支持 Windows".to_string());
+    }
     if !is_process_running("v2rayN.exe") {
         return Ok(());
     }
@@ -2959,6 +2756,9 @@ fn close_v2rayn_gracefully() -> Result<(), String> {
 }
 
 fn spawn_v2rayn(root: &Path) -> Result<(), String> {
+    if !cfg!(target_os = "windows") {
+        return Err("v2rayN 主模式仅支持 Windows；当前平台请使用独立内核模式".to_string());
+    }
     let exe = root.join("v2rayN.exe");
     if !exe.is_file() {
         return Err(format!("未找到 v2rayN.exe：{}", exe.display()));
@@ -3236,6 +3036,25 @@ mod win_single {
     }
 }
 
+fn spawn_auto_exit(app: &tauri::AppHandle) {
+    let Ok(raw) = std::env::var("GATEDOCK_AUTO_EXIT_MS") else {
+        return;
+    };
+    let Ok(ms) = raw.trim().parse::<u64>() else {
+        return;
+    };
+    if ms == 0 {
+        return;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(ms));
+        EXITING.store(true, Ordering::SeqCst);
+        save_window_state(&handle);
+        handle.exit(0);
+    });
+}
+
 fn main() {
     let cli_args: Vec<String> = std::env::args().collect();
     if let Some(cmd) = cli_args.get(1) {
@@ -3282,6 +3101,7 @@ fn main() {
             history::spawn_history_recorder(app.handle().clone());
             guard::spawn_guard_monitor(app.handle().clone());
             standalone::spawn_update_scheduler(app.handle().clone());
+            spawn_auto_exit(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -3380,6 +3200,7 @@ fn main() {
             standalone::standalone_restart_elevated,
             standalone::standalone_runtime_sources,
             standalone::standalone_install_runtime_source,
+            standalone::standalone_import_runtime_archive,
             standalone::standalone_rollback_runtime_source
         ])
         .run(tauri::generate_context!())

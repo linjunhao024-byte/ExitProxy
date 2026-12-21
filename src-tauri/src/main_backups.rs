@@ -983,10 +983,9 @@ pub(super) fn restore_backup_entry_internal(
 }
 
 fn standalone_data_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_config_dir()
+    crate::app_config_dir(app)
         .map(|dir| dir.join("standalone"))
-        .map_err(|e| format!("无法定位应用配置目录：{e}"))
+        .ok_or_else(|| "无法定位应用配置目录".to_string())
 }
 
 #[tauri::command]

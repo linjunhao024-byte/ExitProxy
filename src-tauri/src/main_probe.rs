@@ -528,7 +528,7 @@ pub async fn test_node_delay(
         .await
         .map_err(|e| format!("测速任务失败：{e}"))?;
     if let Ok(ref delay) = result {
-        if let Ok(dir) = app.path().app_config_dir() {
+        if let Some(dir) = crate::app_config_dir(&app) {
             let name = node_name.as_deref().unwrap_or("");
             let _ = crate::history::record_latency_result(&dir, delay, name);
         }
@@ -742,7 +742,7 @@ pub(super) fn run_url_probe(
             return Err("测速核心启动超时".to_string());
         }
 
-        let mut curl = Command::new("curl.exe");
+        let mut curl = Command::new(crate::platform::curl_program());
         hide_window(&mut curl);
         curl.arg("--silent")
             .arg("--show-error")
@@ -764,7 +764,7 @@ pub(super) fn run_url_probe(
             .arg("--write-out")
             .arg("%{http_code}|%{time_dns}|%{time_connect}|%{time_appconnect}|%{time_starttransfer}|%{time_total}|%{num_redirects}|%{remote_ip}|%{size_download}|%{url_effective}")
             .arg("--user-agent")
-            .arg("GateDock-URLProbe/0.11.1")
+            .arg("GateDock-URLProbe/0.12.0")
             .arg(url)
             .env("NO_PROXY", "")
             .env("no_proxy", "")

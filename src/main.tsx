@@ -19,6 +19,7 @@ const forcePreview = params.has("preview");
 
 if (!inTauri || forcePreview) {
   // 浏览器 / Polypane 预览：注入样例数据，不调用真实 Tauri IPC。
+  (window as unknown as { __GATEDOCK_PREVIEW__?: boolean }).__GATEDOCK_PREVIEW__ = true;
   void import("./preview-mock")
     .then(({ installPreviewMock }) => {
       installPreviewMock();

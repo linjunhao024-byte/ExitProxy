@@ -308,7 +308,24 @@ fn install_archive_file(data_root: &Path, def: &RuntimeSourceDef, zip: &Path) ->
     result
 }
 
-fn download_archive(def: &RuntimeSourceDef, zip: &Path) -> Result<(), String> {
+fn resolve_download_url(official: &str, mirror_base_url: Option<&str>) -> Result<String, String> {
+    let Some(raw) = mirror_base_url.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(official.to_string());
+    };
+    if !(raw.starts_with("https://") || raw.starts_with("http://")) {
+        return Err("自定义镜像地址必须以 https:// 或 http:// 开头".to_string());
+    }
+    if raw.contains(['\r', '\n']) {
+        return Err("自定义镜像地址不能包含换行符".to_string());
+    }
+    if raw.contains("{url}") {
+        Ok(raw.replace("{url}", official))
+    } else {
+        Ok(format!("{}/{}", raw.trim_end_matches('/'), official))
+    }
+}
+
+fn download_archive(def: &RuntimeSourceDef, download_url: &str, zip: &Path) -> Result<(), String> {
     if let Some(parent) = zip.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("创建下载目录失败：{e}"))?;
     }
@@ -321,7 +338,7 @@ fn download_archive(def: &RuntimeSourceDef, zip: &Path) -> Result<(), String> {
     cmd.args(["-fL", "--retry", "2", "--connect-timeout", "20", "--max-time", "600"])
         .arg("-o")
         .arg(zip)
-        .arg(&def.url)
+        .arg(download_url)
         .stdin(Stdio::null());
     let out = cmd.output().map_err(|e| format!("调用下载工具 {program} 失败：{e}"))?;
     if !out.status.success() {
@@ -334,18 +351,55 @@ fn download_archive(def: &RuntimeSourceDef, zip: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn install_runtime_source(data_root: &Path, source_id: &str) -> Result<RuntimeSourceView, String> {
+pub(super) fn install_runtime_source(
+    data_root: &Path,
+    source_id: &str,
+    mirror_base_url: Option<&str>,
+) -> Result<RuntimeSourceView, String> {
     let manifest = manifest()?;
     let def = manifest
         .sources
         .iter()
         .find(|s| s.id == source_id || s.core == source_id)
         .ok_or_else(|| format!("未在 runtime-sources.json 中找到内核来源：{source_id}"))?;
+    let url = resolve_download_url(&def.url, mirror_base_url)?;
     let zip = runtime_dir(data_root)
         .join("downloads")
         .join(format!("{}-{}.zip", def.id, next_id("dl")));
-    download_archive(def, &zip)?;
+    download_archive(def, &url, &zip)?;
     install_archive_file(data_root, def, &zip)
+}
+
+pub(super) fn import_runtime_archive(
+    data_root: &Path,
+    source_id: &str,
+    archive_path: &str,
+) -> Result<RuntimeSourceView, String> {
+    let manifest = manifest()?;
+    let def = manifest
+        .sources
+        .iter()
+        .find(|s| s.id == source_id || s.core == source_id)
+        .ok_or_else(|| format!("未在 runtime-sources.json 中找到内核来源：{source_id}"))?;
+    let source = PathBuf::from(archive_path.trim().trim_matches('"'));
+    if !source.is_file() {
+        return Err(format!("离线内核压缩包不存在：{}", source.display()));
+    }
+    if !source
+        .extension()
+        .map(|ext| ext.to_string_lossy().eq_ignore_ascii_case("zip"))
+        .unwrap_or(false)
+    {
+        return Err("离线导入仅支持官方 .zip 内核压缩包".to_string());
+    }
+    let downloads = runtime_dir(data_root).join("downloads");
+    fs::create_dir_all(&downloads).map_err(|e| format!("创建导入目录失败：{e}"))?;
+    let temp = downloads.join(format!("import-{}-{}.zip", def.id, next_id("dl")));
+    if let Err(e) = fs::copy(&source, &temp) {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("复制离线内核压缩包失败：{e}"));
+    }
+    install_archive_file(data_root, def, &temp)
 }
 
 pub(super) fn rollback_runtime_source(data_root: &Path, source_id: &str) -> Result<RuntimeSourceView, String> {
@@ -445,18 +499,41 @@ pub fn standalone_runtime_sources(app: tauri::AppHandle) -> Result<Vec<RuntimeSo
 }
 
 #[tauri::command]
-pub async fn standalone_install_runtime_source(app: tauri::AppHandle, source_id: String) -> Result<StandaloneView, String> {
+pub async fn standalone_install_runtime_source(
+    app: tauri::AppHandle,
+    source_id: String,
+    mirror_base_url: Option<String>,
+) -> Result<StandaloneView, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = op_lock().lock().map_err(|_| "操作锁异常".to_string())?;
         let data_root = standalone_root(&app)?;
         if runtime_slot().lock().map(|g| g.is_some()).unwrap_or(false) {
             return Err("独立内核正在运行，请先停止内核再安装或更新内核".to_string());
         }
-        install_runtime_source(&data_root, &source_id)?;
+        install_runtime_source(&data_root, &source_id, mirror_base_url.as_deref())?;
         build_view(&app, &data_root, None)
     })
     .await
     .map_err(|e| format!("安装内核任务失败：{e}"))?
+}
+
+#[tauri::command]
+pub async fn standalone_import_runtime_archive(
+    app: tauri::AppHandle,
+    source_id: String,
+    archive_path: String,
+) -> Result<StandaloneView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = op_lock().lock().map_err(|_| "操作锁异常".to_string())?;
+        let data_root = standalone_root(&app)?;
+        if runtime_slot().lock().map(|g| g.is_some()).unwrap_or(false) {
+            return Err("独立内核正在运行，请先停止内核再离线导入内核".to_string());
+        }
+        import_runtime_archive(&data_root, &source_id, &archive_path)?;
+        build_view(&app, &data_root, None)
+    })
+    .await
+    .map_err(|e| format!("离线导入内核任务失败：{e}"))?
 }
 
 #[tauri::command]
@@ -590,6 +667,34 @@ mod tests {
         rollback_runtime_source(&root, "xray").unwrap();
         assert_eq!(fs::read(cores.join("xray").join("xray.exe")).unwrap(), b"local-xray");
         assert!(!load_state(&root).installed.contains_key("xray"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mirror_url_rewrites_official_url_and_rejects_invalid_scheme() {
+        let official = "https://github.com/SagerNet/sing-box/releases/download/v1.14.10/file.zip";
+        assert_eq!(resolve_download_url(official, None).unwrap(), official);
+        assert_eq!(
+            resolve_download_url(official, Some("https://mirror.example/")).unwrap(),
+            format!("https://mirror.example/{official}")
+        );
+        assert_eq!(
+            resolve_download_url(official, Some("https://mirror.example/proxy?url={url}")).unwrap(),
+            format!("https://mirror.example/proxy?url={official}")
+        );
+        assert!(resolve_download_url(official, Some("file:///tmp/mirror")).is_err());
+        assert!(resolve_download_url(official, Some("https://mirror.example/\nbad")).is_err());
+    }
+
+    #[test]
+    fn offline_import_rejects_missing_and_non_zip_files() {
+        let root = temp_root("offline");
+        let err = import_runtime_archive(&root, "sing-box", "Z:\\missing\\core.zip").unwrap_err();
+        assert!(err.contains("不存在"), "unexpected error: {err}");
+        let txt = root.join("core.txt");
+        fs::write(&txt, b"not-zip").unwrap();
+        let err = import_runtime_archive(&root, "sing-box", &txt.to_string_lossy()).unwrap_err();
+        assert!(err.contains("仅支持"), "unexpected error: {err}");
         let _ = fs::remove_dir_all(&root);
     }
 

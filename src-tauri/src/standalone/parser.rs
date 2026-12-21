@@ -1436,7 +1436,7 @@ pub(super) fn download_rule_provider_internal(root: &Path, provider: &mut Standa
         fs::create_dir_all(parent).map_err(|e| format!("创建规则提供者目录失败：{e}"))?;
     }
     let tmp = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
-    let mut cmd = Command::new("curl.exe");
+    let mut cmd = Command::new(crate::platform::curl_program());
     hide_window(&mut cmd);
     cmd.args(["--silent", "--show-error", "--location", "--fail", "--max-time", "25", "-o"])
         .arg(&tmp)

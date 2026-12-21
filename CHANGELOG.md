@@ -1,5 +1,40 @@
 # 更新日志
 
+## v0.12.0 — 2026-12-21
+
+### P0：依赖与仓库治理
+- 合并已通过的 Dependabot PR：`base64` 0.23.1、`actions/upload-artifact` v7、`postcss` 8.5.35、`typescript` 7.0.2、`serde` 1.0.230、`actions/checkout` v7、`cookie` 0.18.4、`serde_json` 1.0.157、`actions/setup-python` v7、`actions/setup-node` v7。
+- 启用 `main` 分支保护（必需 `build-and-test`、PR 合并、管理员受限、禁止强推/删除）与 `v*` 标签 ruleset（禁止更新/删除/强推）；开启 Dependabot 安全更新、漏洞告警、Secret Scanning 与 Push Protection。
+- 仍开放的高风险大版本依赖 PR（Tailwind CSS 4、React 19、Vite 8 / esbuild、`rusqlite` 0.41、`windows-sys` 0.61）因需要上游插件适配或存在合并冲突，保留待专项适配，不强行合并。
+
+### P0：发布供应链加固
+- `release.yml` 增加 `id-token` / `attestations` 权限，使用 `actions/attest-build-provenance` 与 `actions/attest-sbom` 为 exe、`SHA256SUMS.txt` 与 `sbom.cdx.json` 生成 GitHub 构建来源与 SBOM 证明。
+- 新增 `scripts/verify-release.ps1`：校验资产 SHA-256 与 `SHA256SUMS.txt`、报告 Authenticode 状态、可选 `-RequireSignature`，并调用 `gh attestation verify`。
+- `docs/RELEASE.md` 修正签名 Secrets 说明（`WINDOWS_CERT_PFX_BASE64`、`WINDOWS_CERT_PASSWORD`、可选 `WINDOWS_TIMESTAMP_URL`）并记录构建来源证明、验证流程与仓库安全控制已知限制。
+
+### P1：独立内核管理器收口
+- 官方内核来源支持镜像前缀或 `{url}` 模板重写下载地址，并新增离线 `.zip` 导入（`standalone_import_runtime_archive`：复制临时副本后做 SHA-256 校验与原子安装，不改动用户原文件）。
+- 新增 `RuntimeSourcesCard`：在独立内核“设置与内核”中展示官方清单、已安装/版本匹配/备份状态、许可标签，提供安装/更新、离线导入、回滚、镜像地址输入与 `wintun.dll` GPL-2.0 许可及本地检测状态。
+- 新增镜像 URL 重写与离线导入校验 Rust 单测；`runtimeMirrorUrl` 通过前端 `localStorage` 保存。
+
+### P1：跨平台 platform 抽象层
+- 新增 `src-tauri/src/platform.rs`：统一进程探测、TUN 适配器检测、开机自启、系统代理查询、打开目录与 `curl` 程序选择；Windows 保持原生 Win32 API，非 Windows 提供 macOS/Linux 实现（macOS LaunchAgent、XDG autostart、`scutil --proxy` 等）。
+- 非 Windows 下正式接管写入路径返回清晰的“仅支持 Windows / 请先使用隔离模式”错误；移除运行中 v2rayN 目录探测的 PowerShell 依赖。
+- `.github/workflows/ci.yml` 新增 `macos-cross-platform` job（`macos-latest`：前端单测/构建 + `cargo check --locked --features tauri/custom-protocol`）。
+- 更新 `docs/CROSS-PLATFORM.md`、`docs/ARCHITECTURE.md` 的实装状态与后续 macOS/Android 路线。
+
+### P1/P2：测试可复现性与性能基线
+- `scripts/make-v2rayn-fixture.py` 支持 `--nodes N`（1–10000），按节点数生成确定性的分组/订阅与延迟数据，可复现 260 / 1000 节点夹具。
+- 新增 `scripts/benchmark-runtime.ps1`：使用 `GATEDOCK_CONFIG_DIR` 隔离配置目录、`GATEDOCK_AUTO_EXIT_MS` 自动退出，记录 260 / 1000 节点下冷启动到主窗口耗时、readyMs、GateDock + WebView2 进程树工作集/私有内存、空闲 CPU 时间/百分比、exe 大小与 SHA-256，输出 JSON。
+- Rust 新增 `GATEDOCK_CONFIG_DIR` 隔离配置目录与 `GATEDOCK_AUTO_EXIT_MS` 退出钩子，并将各模块 `app_config_dir` 统一改为 `crate::app_config_dir(&app)`。
+- 性能基线与后续继续挖掘项见 `docs/PERFORMANCE.md` 与 `docs/performance-baseline-v0.12.0.json`。实测（`-SettleSeconds 4 -IdleSeconds 15`）：260 节点冷启动 763 ms、工作集 445.89 MB、私有内存 491.45 MB、空闲单核 CPU 2.917%；1000 节点冷启动 134 ms（暖启动）、工作集 528.73 MB、私有内存 576.67 MB、空闲单核 CPU 3.750%；发布 exe 20,011,008 字节。
+- 验证结果：Rust 测试 **32 passed / 0 failed**（含 2 个新增测试）、前端单测 **17/17**、设计检查 0 error / 0 warning、视觉回归 10/10（基线已更新）、发布卫生扫描 117 文件通过。
+
+### P2：首启向导与开源展示
+- 新增 `OnboardingWizard` 三步首启向导（选择数据来源、校验与启动、本地优先与回滚），只在 Tauri 首次启动显示一次（`localStorage: gatedock-onboarding-v1`），支持跳过；浏览器预览不显示，可用 `?onboarding=1` 预览。
+- 新增英文 README `README.en.md`，中英文 README 互链；补充功能亮点、FAQ、截图与 `docs/assets/` 截图；新增 `scripts/capture-readme-screenshots.mjs`（`npm run screenshots:readme`）从预览模式生成截图。
+- 版本号统一升级至 `0.12.0`；更新 `SECURITY.md`、`THIRD_PARTY_NOTICES.md`、`ARCHITECTURE.md`、`RELEASE.md` 等文档。
+
 ## v0.11.1 — 2026-12-21
 
 ### 正式定名 GateDock 与迁移收尾

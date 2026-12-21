@@ -74,6 +74,43 @@ jobs:
         working-directory: src-tauri
         run: cargo build --release --features tauri/custom-protocol --locked
 
+  macos-cross-platform:
+    # Compile/preview safety net for the platform abstraction layer. Packaging,
+    # signing, notarization and TUN/system-proxy helpers are tracked separately.
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Frontend unit tests
+        run: npm run test:unit
+
+      - name: Frontend type check and build
+        run: npm run build
+
+      - name: Rust cross-platform check (macOS)
+        working-directory: src-tauri
+        run: cargo check --locked --features tauri/custom-protocol
+
   dependency-audit:
     # Report-only gate: results are uploaded for review and do not block a release
     # when an upstream advisory has no patched version yet.

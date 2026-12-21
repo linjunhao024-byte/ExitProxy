@@ -701,7 +701,7 @@ pub(super) fn spawn_guard_monitor(app: tauri::AppHandle) {
             if EXITING.load(Ordering::SeqCst) {
                 break;
             }
-            if let Ok(dir) = app.path().app_config_dir() {
+            if let Some(dir) = crate::app_config_dir(&app) {
                 let settings = load_settings(&dir);
                 if settings.enabled {
                     if let Some(root) = current_watch_root() {
@@ -727,9 +727,7 @@ pub(super) fn spawn_guard_monitor(app: tauri::AppHandle) {
 }
 
 fn guard_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_config_dir()
-        .map_err(|e| format!("无法定位应用配置目录：{e}"))
+    crate::app_config_dir(app).ok_or_else(|| "无法定位应用配置目录".to_string())
 }
 
 fn resolve_guard_root(config_path: Option<String>) -> Option<PathBuf> {

@@ -1,7 +1,7 @@
 {
   "name": "gatedock",
   "private": true,
-  "version": "0.11.1",
+  "version": "0.12.0",
   "description": "GateDock - 本地代理节点、订阅与运行状态桌面控制台（兼容 v2rayN 数据格式的独立开源项目）",
   "license": "GPL-3.0-only",
   "type": "module",
@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test:unit": "node scripts/run-unit-tests.mjs",
     "test:visual": "node scripts/visual-regression.mjs",
+    "screenshots:readme": "node scripts/capture-readme-screenshots.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -18,6 +18,10 @@ pub(super) struct TakeoverBackup {
 }
 
 pub(super) fn reg_query(name: &str) -> Option<String> {
+    if !cfg!(target_os = "windows") {
+        let _ = name;
+        return None;
+    }
     let mut cmd = Command::new("reg.exe");
     hide_window(&mut cmd);
     let out = cmd.args(["query", r"HKCU\Internet Settings", "/v", name]).stdin(Stdio::null()).output().ok()?;
@@ -36,6 +40,10 @@ pub(super) fn reg_query(name: &str) -> Option<String> {
 }
 
 pub(super) fn reg_set(name: &str, value: &str, dword: bool) -> Result<(), String> {
+    if !cfg!(target_os = "windows") {
+        let _ = (name, value, dword);
+        return Err("系统代理自动设置目前仅支持 Windows；macOS 将在后续版本接入 networksetup".to_string());
+    }
     let mut cmd = Command::new("reg.exe");
     hide_window(&mut cmd);
     let out = cmd
@@ -47,6 +55,10 @@ pub(super) fn reg_set(name: &str, value: &str, dword: bool) -> Result<(), String
 }
 
 pub(super) fn reg_delete(name: &str) {
+    if !cfg!(target_os = "windows") {
+        let _ = name;
+        return;
+    }
     let mut cmd = Command::new("reg.exe");
     hide_window(&mut cmd);
     let _ = cmd.args(["delete", r"HKCU\Internet Settings", "/v", name, "/f"]).stdin(Stdio::null()).output();
@@ -86,6 +98,10 @@ pub(super) fn apply_system_proxy(port: u16) -> Result<(), String> {
 }
 
 pub(super) fn restore_system_proxy(backup: &ProxyBackup) -> Result<(), String> {
+    if !cfg!(target_os = "windows") {
+        let _ = backup;
+        return Ok(());
+    }
     for (name, value) in [("ProxyEnable", &backup.proxy_enable), ("ProxyServer", &backup.proxy_server), ("ProxyOverride", &backup.proxy_override)] {
         match value {
             Some(v) if !v.trim().is_empty() => {
@@ -121,6 +137,9 @@ pub(super) fn wait_v2rayn_closed(timeout: Duration) -> bool {
 }
 
 pub(super) fn takeover_start_internal(app: &tauri::AppHandle, root: &Path) -> Result<(), String> {
+    if !cfg!(target_os = "windows") {
+        return Err("正式接管当前仅支持 Windows；macOS 请先使用隔离模式与本地端口".to_string());
+    }
     let store = load_store_strict(root)?;
     if store.profile == "takeover" {
         return Err("当前已处于正式接管模式，如需重新接管请先回滚".to_string());

@@ -87,7 +87,7 @@ fn tun_smoke_curl_direct_204() -> Result<String, String> {
         "--max-time".into(),
         "15".into(),
         "--output".into(),
-        "NUL".into(),
+        if cfg!(target_os = "windows") { "NUL".into() } else { "/dev/null".into() },
         "--write-out".into(),
         "%{http_code}".into(),
         "https://www.gstatic.com/generate_204".into(),

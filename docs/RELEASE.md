@@ -32,8 +32,8 @@ Optional code signing: set `GATEDOCK_SIGN_CERT_THUMBPRINT` (and optionally `GATE
 
 ## 2. GitHub Actions
 
-- `.github/workflows/ci.yml`: runs on push and pull request — frontend type check/build, unit tests, design-guard check (`scripts/check-design.py`), release hygiene check, SBOM generation, synthetic v2rayN fixture generation, Rust tests (`cargo test --release --features tauri/custom-protocol --locked`), and a release build smoke test. A separate report-only `dependency-audit` job runs `npm audit --audit-level=high` and `cargo audit` (`rustsec/audit-check`) so upstream advisories are visible without blocking unrelated builds.
-- `.github/workflows/release.yml`: triggered by pushing a tag `v*` (for example `v0.11.1`) — builds the Windows release exe, optionally signs it when repository secrets are configured, generates `SHA256SUMS.txt` and `sbom.cdx.json`, uploads workflow artifacts, and creates a GitHub Release with the exe, checksum file and SBOM.
+- `.github/workflows/ci.yml`: runs on push and pull request — frontend type check/build, unit tests, design-guard check (`scripts/check-design.py`), release hygiene check, SBOM generation, synthetic v2rayN fixture generation, Rust tests (`cargo test --release --features tauri/custom-protocol --locked`), and a release build smoke test. A separate report-only `dependency-audit` job runs `npm audit --audit-level=high` and `cargo audit` (`rustsec/audit-check`) so upstream advisories are visible without blocking unrelated builds. A `macos-cross-platform` job (`macos-latest`) runs `npm ci`, `npm run test:unit`, `npm run build` and `cargo check --locked --features tauri/custom-protocol` as a compile-safety net for the platform layer.
+- `.github/workflows/release.yml`: triggered by pushing a tag `v*` (for example `v0.12.0`) — builds the Windows release exe, optionally signs it when repository secrets are configured, generates `SHA256SUMS.txt` and `sbom.cdx.json`, creates GitHub build-provenance and SBOM attestations (`actions/attest-build-provenance` / `actions/attest-sbom`, signed by GitHub's OIDC identity), uploads workflow artifacts, and creates a GitHub Release with the exe, checksum file and SBOM.
 - Toolchains: Node version comes from `.nvmrc` (`22.23.2`), Rust version from `rust-toolchain.toml` (`1.97.1`); both workflows use the same pinned versions. Python `3.12` runs fixture/SBOM generation and design checks.
 
 ## 2.1 Unsigned release and SmartScreen guidance
@@ -43,11 +43,16 @@ Public builds are **unsigned** unless signing secrets are configured. There is n
 - Download only from this repository's GitHub Releases (or build from source).
 - Verify SHA-256 against the attached `SHA256SUMS.txt` before running:
   ```powershell
-  certutil -hashfile .\GateDock-v0.11.1-windows-x64.exe SHA256
+  certutil -hashfile .\GateDock-v0.12.0-windows-x64.exe SHA256
   ```
 - If the hash matches, the SmartScreen prompt can be bypassed via "More info → Run anyway" only after verifying provenance; mismatches must be treated as tampered and reported.
 - Do not redistribute repacked binaries from third-party mirrors. Maintainers should publish release notes stating that the build is unsigned when no certificate is configured.
-- The release workflow already consumes `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`, `WINDOWS_CERT_THUMBPRINT`, and optional `WINDOWS_TIMESTAMP_URL`; configuring them enables signing without code changes.
+- The release workflow consumes `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`, and optional `WINDOWS_TIMESTAMP_URL`; configuring them enables signing without code changes. The thumbnail is read from the imported PFX and removed from the runner after the build; no `WINDOWS_CERT_THUMBPRINT` secret is required.
+- Every tagged release also gets a keyless GitHub build-provenance attestation and an SBOM attestation. After downloading the exe and `SHA256SUMS.txt`, verify all three layers locally:
+  ```powershell
+  pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v0.12.0-windows-x64.exe
+  ```
+  The script checks SHA-256, reports Authenticode status (use `-RequireSignature` when a signed build is expected), and runs `gh attestation verify --repo linjunhao024-byte/GateDock` when the GitHub CLI is available. Attestations only exist for releases built after v0.11.1 (they are created by the tag workflow, not by local builds).
 
 ### Signing secrets (optional)
 
@@ -57,10 +62,17 @@ Configure these repository secrets to enable Authenticode signing in `release.ym
 | --- | --- | --- |
 | `WINDOWS_CERT_PFX_BASE64` | For signing | Base64-encoded PFX code-signing certificate |
 | `WINDOWS_CERT_PASSWORD` | For signing | PFX password |
-| `WINDOWS_CERT_THUMBPRINT` | For signing | SHA-1 thumbprint of the certificate in the PFX |
 | `WINDOWS_TIMESTAMP_URL` | Optional | RFC 3161 timestamp server URL |
 
 When the secrets are absent the workflow skips signing and publishes an unsigned exe plus SHA-256 checksum. Signing is recommended for public releases to reduce SmartScreen warnings and verify provenance.
+
+### Repository security controls
+
+- **Branch protection** on `main`: pull requests required, `build-and-test` must pass, admins are enforced, force pushes and deletions are blocked, and conversations must be resolved.
+- **Tag protection** (`Protect version tags` ruleset): `refs/tags/v*` cannot be deleted, updated, or force-pushed.
+- **Secret scanning** and **push protection** are enabled on the public repository; **Dependabot alerts** and **Dependabot security updates** are enabled.
+- GitHub's paid-only/non-provider pattern and validity checks are not available on the current public-repository plan; the local `scripts/check-release.ps1` scan and CI hygiene check remain the backstop.
+- Releases are produced only by the tag workflow on GitHub-hosted runners; local builds are for development and smoke testing. Never upload a locally built exe to a public Release.
 
 ## 3. Versioning checklist
 

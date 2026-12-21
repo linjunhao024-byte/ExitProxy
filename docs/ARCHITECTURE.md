@@ -1,6 +1,6 @@
 # GateDock Architecture
 
-> Applies to v0.11.1. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
+> Applies to v0.12.0. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, or Xray.
 
 ## 1. Product shape
 
@@ -51,9 +51,10 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 
 ## 3. Frontend structure
 
-- `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry.
-- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.11.1` version chip.
-- Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs and controller), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
+- `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry, first-run onboarding trigger (`gatedock-onboarding-v1`).
+- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.12.0` version chip.
+- `src/components/OnboardingWizard.tsx`: one-time first-run wizard (main mode / standalone mode / local-first safety notes); skipped in browser preview.
+- Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs, controller, `RuntimeSourcesCard`), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
 - Pure logic modules: `node-groups.ts`, `node-filter.ts`, `node-prefs.ts`, `connections.ts`, `guard.ts`, `history-insights.ts`, `theme-pref.ts`, `routing-*`.
 - `src/preview-mock.ts`: deterministic browser preview data (`?preview=1`), no real config access.
 - `src/theme-boot.ts`: external module imported before React so strict production CSP (`script-src 'self'`) does not block theme initialization.
@@ -62,7 +63,8 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 
 | Module | Responsibility |
 | --- | --- |
-| `src-tauri/src/main.rs` | App setup, IPC commands, settings, DB snapshot, dashboard, tray, window state, config watcher, health monitor, lightweight traffic snapshot, native Win32 process/adapter checks, legacy app-data migration |
+| `src-tauri/src/platform.rs` | Cross-platform abstraction: process lookup, TUN adapter check, autostart, system-proxy query, path opening and `curl` selection (Windows keeps native Win32 APIs; non-Windows uses macOS/Linux equivalents) |
+| `src-tauri/src/main.rs` | App setup, IPC commands, settings, `GATEDOCK_CONFIG_DIR` / `GATEDOCK_AUTO_EXIT_MS` test hooks, DB snapshot, dashboard, tray, window state, config watcher, health monitor, lightweight traffic snapshot, platform wrappers, legacy app-data migration |
 | `main_probe.rs` | Node delay tests and URL probing through temporary core processes |
 | `main_routing.rs` / `main_routing_diag.rs` | Routing rule CRUD, ordering/toggling, backup-before-write, hit-chain diagnosis and rule lints |
 | `main_backups.rs` | Unified backup listing, JSON field diff, SQLite table diff, guarded restore |
@@ -72,7 +74,7 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 | `standalone/config.rs` | sing-box / Xray / Mihomo config generation and validation |
 | `standalone/parser.rs` | Share-link, subscription, Clash YAML parse/import/export |
 | `standalone/runtime.rs` | Core lifecycle, status view, Clash API, runtime snapshots/backups |
-| `standalone/takeover.rs` | System proxy and takeover/rollback |
+| `standalone/takeover.rs` | System proxy and takeover/rollback; write paths are Windows-only and return an explicit “Windows only / use isolated mode” error elsewhere |
 | `standalone/commands.rs` | Standalone Tauri commands and update scheduling |
 | `standalone/selftest.rs` | `--self-test` end-to-end checks |
 | `main_tests.rs`, `standalone/tests.rs` | Rust unit/integration tests |
@@ -83,19 +85,20 @@ All application-owned state lives under the Tauri app config directory:
 
 - Windows: `%APPDATA%\com.gatedock.app\`
 - Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/runtime/`, `standalone/rulesets/`, window state.
-- v0.11.1 migrates an existing `%APPDATA%\com.exitproxy.app` (preferred, from the temporary rename) or `%APPDATA%\com.v2rayn.webui` directory on first launch if the new `com.gatedock.app` directory is absent/empty; legacy directories are left untouched for rollback.
+- v0.11.1+ migrates an existing `%APPDATA%\com.exitproxy.app` (preferred, from the temporary rename) or `%APPDATA%\com.v2rayn.webui` directory on first launch if the new `com.gatedock.app` directory is absent/empty; legacy directories are left untouched for rollback. v0.12.0 adds `GATEDOCK_CONFIG_DIR` for isolated tests/benchmarks (when set, legacy migration is skipped).
+- Onboarding dismissal is stored in browser `localStorage` (`gatedock-onboarding-v1`), not in the Rust settings file.
 - v2rayN data directory is selected by the user and is never copied wholesale into the app data root in main mode.
 
 ## 6. Process, thread, and polling model
 
 - Config watcher thread: on Windows uses event-driven `FindFirstChangeNotificationW` / `FindNextChangeNotification` on the v2rayN data directory with a 350 ms debounce before emitting `config-changed` (checks exit flag / root switch every 2.5 s while idle); non-Windows keeps a low-frequency polling fallback. After a real signature change it also refreshes tray status.
 - Health monitor thread: every 45 s calls `collect_runtime_snapshot` once to build a `RuntimeStatusSnapshot` shared by `apply_tray_status` and `health_issues()`, avoiding duplicate reads of `guiNConfig.json`, profile remarks, process/port/TUN/system-proxy state; an abnormal result is re-checked after 4 s with a fresh snapshot.
-- Standalone runtime-sources: `src-tauri/runtime-sources.json` is embedded at compile time and exposed as `StandaloneView.runtimeSources`; `src-tauri/src/standalone/runtime_sources.rs` implements download (`curl.exe`), SHA-256 verification (`sha2`), extraction (`tar.exe`), atomic staging replacement under `cores/.staging-*`, backup retention (last 3 under `cores/.backup-*`), `runtime/installed-sources.json` state, and rollback. The Tauri commands are `standalone_runtime_sources`, `standalone_install_runtime_source`, and `standalone_rollback_runtime_source`; installation is blocked while a standalone core is running.
-- Health monitor thread: every 45 s refreshes tray status and checks v2rayN/port/TUN/system proxy issues; only notifies on state changes.
+- Standalone runtime-sources: `src-tauri/runtime-sources.json` is embedded at compile time and exposed as `StandaloneView.runtimeSources`; `src-tauri/src/standalone/runtime_sources.rs` implements download (platform `curl`), optional mirror-prefix / `{url}` template URL rewrite, offline `.zip` import, SHA-256 verification (`sha2`), extraction (`tar`), atomic staging replacement under `cores/.staging-*`, backup retention (last 3 under `cores/.backup-*`), `runtime/installed-sources.json` state, and rollback. The Tauri commands are `standalone_runtime_sources`, `standalone_install_runtime_source`, `standalone_import_runtime_archive`, and `standalone_rollback_runtime_source`; installation is blocked while a standalone core is running.
+- Health monitor thread: every 45 s builds one `RuntimeStatusSnapshot` shared by tray refresh and `health_issues()`; only notifies on state changes.
 - Guard thread: exits/idles when disabled; when enabled probes on the configured interval.
 - History recorder: disabled by default; when enabled records samples in a 30 s bucket cadence.
 - Frontend: only visible-panel timers run; `document.visibilityState !== "visible"` skips refresh; `TrafficStrip` uses lightweight backend polling without connection details.
-- System checks (`is_process_running`, `is_tun_adapter_present`) use Windows Toolhelp / IP Helper APIs directly instead of spawning `tasklist.exe` / `ipconfig.exe`.
+- System checks dispatch through `platform.rs` (native Toolhelp / IP Helper on Windows; `pgrep`/`ps`/sysfs/scutil elsewhere) and avoid Windows console subprocesses on the main path.
 
 ## 7. Security boundaries
 
@@ -104,14 +107,15 @@ All application-owned state lives under the Tauri app config directory:
 - All frontend input reaching SQL is parameterized or read-only; route edits back up SQLite/config files first.
 - See [SECURITY.md](../SECURITY.md) for reporting and threat-model details.
 
-## 8. Platform abstraction boundary (for future macOS / Android)
+## 8. Platform abstraction boundary (for macOS / Android)
 
-Today Windows-specific logic is concentrated in `main.rs` (process/adapter probes, registry autostart, window/single-instance, TUN/system proxy), `main_guard.rs` (tray notifications), and `standalone/takeover.rs`/`runtime.rs` (system proxy registry, TUN adapter naming, PowerShell helper calls). A cross-platform refactor should introduce traits/modules such as:
+v0.12.0 introduces `src-tauri/src/platform.rs` as the first concrete platform layer:
 
-- `platform::process` (running by name, graceful close),
-- `platform::network` (adapter presence, local port probe, system proxy get/set),
-- `platform::autostart`,
-- `platform::elevation` (UAC / polkit / Android VPN consent),
-- `runtime::launcher` (binary locations, permissions, TUN wiring).
+- `platform::is_process_running`, `process_names_by_pid`, `is_tun_adapter_present`;
+- `platform::autostart_enabled`, `apply_autostart`, `cleanup_legacy_autostart`;
+- `platform::system_proxy_enabled`;
+- `platform::open_path`, `platform::curl_program`.
+
+Windows keeps native Win32 APIs; macOS/Linux use `pgrep`/`ps`, sysfs, LaunchAgent / XDG autostart, `scutil --proxy`, `open` / `xdg-open` and `curl`. Formal takeover writes in `standalone/takeover.rs` remain Windows-only and return explicit errors elsewhere. `main.rs` still contains Win32 window/single-instance/tray behavior and `netstat.exe` connection-port enumeration; these are the next items to isolate for a full macOS port. CI adds a `macos-cross-platform` job that runs frontend tests/build and `cargo check --locked --features tauri/custom-protocol`; see [CROSS-PLATFORM.md](CROSS-PLATFORM.md) for the phased roadmap.
 
 The React UI and pure TS logic are already platform-neutral. See [CROSS-PLATFORM.md](CROSS-PLATFORM.md).

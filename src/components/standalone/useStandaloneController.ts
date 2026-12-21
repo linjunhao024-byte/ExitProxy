@@ -19,6 +19,7 @@ import type {
   StandaloneSubscription,
   StandaloneView,
   StoreBackupEntry,
+  RuntimeSourceView,
 } from "../../types";
 import {
   settingsFromView,
@@ -69,6 +70,96 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
   const [modeBusy, setModeBusy] = useState(false);
   const [backups, setBackups] = useState<StoreBackupEntry[]>([]);
   const [backupsBusy, setBackupsBusy] = useState(false);
+  const [runtimeMirrorUrl, setRuntimeMirrorUrlState] = useState(() => {
+    try { return window.localStorage.getItem("gatedock-runtime-mirror") || ""; } catch { return ""; }
+  });
+
+  function setRuntimeMirrorUrl(value: string) {
+    setRuntimeMirrorUrlState(value);
+    try {
+      if (value.trim()) window.localStorage.setItem("gatedock-runtime-mirror", value.trim());
+      else window.localStorage.removeItem("gatedock-runtime-mirror");
+    } catch {
+      // localStorage may be unavailable in restricted webviews; keep the in-memory value.
+    }
+  }
+
+  async function installRuntimeSource(source: RuntimeSourceView) {
+    if (view?.runtime.running) {
+      onToast("独立内核正在运行，请先停止内核再安装或更新内核");
+      return;
+    }
+    setBusy(`安装内核来源：${source.name}`);
+    setError(null);
+    try {
+      const next = await invoke<StandaloneView>("standalone_install_runtime_source", {
+        sourceId: source.id,
+        mirrorBaseUrl: runtimeMirrorUrl.trim() || null,
+      });
+      setView(next);
+      onToast(`已安装/更新 ${source.name} ${source.version}（SHA-256 校验通过）`);
+    } catch (err) {
+      setError(String(err));
+      onToast(`安装内核失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importRuntimeArchive(source: RuntimeSourceView) {
+    if (view?.runtime.running) {
+      onToast("独立内核正在运行，请先停止内核再离线导入内核");
+      return;
+    }
+    try {
+      const selected = await open({
+        multiple: false,
+        title: `选择 ${source.name} ${source.version} 官方 ZIP 压缩包`,
+        filters: [{ name: "ZIP archive", extensions: ["zip"] }],
+      });
+      if (typeof selected !== "string" || !selected.trim()) return;
+      setBusy(`离线导入内核：${source.name}`);
+      setError(null);
+      const next = await invoke<StandaloneView>("standalone_import_runtime_archive", {
+        sourceId: source.id,
+        archivePath: selected,
+      });
+      setView(next);
+      onToast(`已离线导入 ${source.name} ${source.version}（SHA-256 校验通过）`);
+    } catch (err) {
+      setError(String(err));
+      onToast(`离线导入内核失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function rollbackRuntimeSource(source: RuntimeSourceView) {
+    if (view?.runtime.running) {
+      onToast("独立内核正在运行，请先停止内核再回滚内核");
+      return;
+    }
+    const target = source.backupVersion || "上一版本";
+    const ok = await confirm(`确定将 ${source.name} 回滚到历史备份 ${target} 吗？当前内核会被替换为该备份。`, {
+      title: "回滚独立内核",
+      kind: "warning",
+      okLabel: "回滚",
+      cancelLabel: "取消",
+    });
+    if (!ok) return;
+    setBusy(`回滚内核：${source.name}`);
+    setError(null);
+    try {
+      const next = await invoke<StandaloneView>("standalone_rollback_runtime_source", { sourceId: source.id });
+      setView(next);
+      onToast(`${source.name} 已回滚到 ${target}`);
+    } catch (err) {
+      setError(String(err));
+      onToast(`回滚内核失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function reload(showError = true) {
     try {
@@ -782,6 +873,7 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
     importResult, setImportResult, exportPath, setExportPath,
     snapshot, setSnapshot, runtimeRates, setRuntimeRates, modeBusy, setModeBusy,
     backups, setBackups, backupsBusy, setBackupsBusy,
+    runtimeMirrorUrl, setRuntimeMirrorUrl, installRuntimeSource, importRuntimeArchive, rollbackRuntimeSource,
     reload, loadBackups, restoreBackup, restartElevated, setClashMode, closeConnection,
     makeHostDirect, callView, chooseImportFolder, importFromV2rayn, syncAssets, checkConfig,
     startCore, stopCore, restartCore, openDataDir, startTakeover, rollbackTakeover,
