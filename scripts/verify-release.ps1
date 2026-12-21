@@ -47,18 +47,27 @@ if (Test-Path -LiteralPath $ChecksumPath -PathType Leaf) {
   throw "Checksum file not found: $ChecksumPath"
 }
 
-$signature = Get-AuthenticodeSignature -LiteralPath $AssetPath
-Write-Output "Signature status: $($signature.Status)"
-if ($signature.SignerCertificate) {
-  Write-Output "Signer:   $($signature.SignerCertificate.Subject)"
-  Write-Output "Thumbprint: $($signature.SignerCertificate.Thumbprint)"
-}
-if ($RequireSignature -and $signature.Status -ne 'Valid') {
-  Write-Error "Authenticode signature is not valid (status: $($signature.Status)); this release is not signed or the certificate is not trusted."
-  exit 3
-}
-if ($signature.Status -ne 'Valid') {
-  Write-Output "Notice: this build is unsigned or untrusted; rely on the checksum and provenance attestation."
+$isZip = [IO.Path]::GetExtension($AssetPath) -ieq ".zip"
+if ($isZip) {
+  if ($RequireSignature) {
+    throw "Authenticode signature checks only apply to PE executables; verify the full-package ZIP with checksum and provenance attestation instead."
+  }
+  Write-Output "Signature status: Not applicable (ZIP archive; rely on SHA-256 and provenance attestation)."
+  Write-Output "Notice: verify the bundled GateDock.exe signature after extracting the package."
+} else {
+  $signature = Get-AuthenticodeSignature -LiteralPath $AssetPath
+  Write-Output "Signature status: $($signature.Status)"
+  if ($signature.SignerCertificate) {
+    Write-Output "Signer:   $($signature.SignerCertificate.Subject)"
+    Write-Output "Thumbprint: $($signature.SignerCertificate.Thumbprint)"
+  }
+  if ($RequireSignature -and $signature.Status -ne 'Valid') {
+    Write-Error "Authenticode signature is not valid (status: $($signature.Status)); this release is not signed or the certificate is not trusted."
+    exit 3
+  }
+  if ($signature.Status -ne 'Valid') {
+    Write-Output "Notice: this build is unsigned or untrusted; rely on the checksum and provenance attestation."
+  }
 }
 
 if (-not $SkipAttestation) {

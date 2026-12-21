@@ -66,6 +66,7 @@ jobs:
           $params = @()
           if ("${{ steps.cert.outputs.sign }}" -eq "true") { $params += "-Sign" }
           pwsh -NoProfile -File scripts/release-windows.ps1 @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Clean up signing certificate
         if: always()
@@ -77,21 +78,21 @@ jobs:
             Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($env:THUMBPRINT)" -Force -ErrorAction SilentlyContinue
           }
 
-      - name: Generate SBOM
-        run: python scripts/generate-sbom.py --output release/sbom.cdx.json
-
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             release/GateDock-*.exe
+            release/GateDock-*-full.zip
             release/SHA256SUMS.txt
             release/sbom.cdx.json
 
       - name: Attest SBOM
         uses: actions/attest@v4
         with:
-          subject-path: release/GateDock-*.exe
+          subject-path: |
+            release/GateDock-*.exe
+            release/GateDock-*-full.zip
           sbom-path: release/sbom.cdx.json
 
       - name: Upload workflow artifact
@@ -100,6 +101,8 @@ jobs:
           name: GateDock-windows-x64
           path: |
             release/*.exe
+            release/*-full.zip
+            release/full-package.json
             release/SHA256SUMS.txt
             release/sbom.cdx.json
 
@@ -109,5 +112,7 @@ jobs:
           generate_release_notes: true
           files: |
             release/*.exe
+            release/*-full.zip
+            release/full-package.json
             release/SHA256SUMS.txt
             release/sbom.cdx.json

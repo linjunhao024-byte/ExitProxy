@@ -86,19 +86,30 @@ try {
     Write-Output "Signing skipped; artifact is unsigned."
   }
 
-  $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
-  $sums = Join-Path $outPath "SHA256SUMS.txt"
-  [IO.File]::WriteAllText($sums, "$hash  $(Split-Path -Leaf $artifact)`n", (New-Object Text.UTF8Encoding($false)))
-
   $sbom = Join-Path $outPath "sbom.cdx.json"
   python scripts/generate-sbom.py --output $sbom
   if ($LASTEXITCODE -ne 0) { throw "SBOM generation failed with exit code $LASTEXITCODE" }
+
+  $fullScript = Join-Path $PSScriptRoot "build-full-package.ps1"
+  & $fullScript -ExePath $artifact -Version $version -OutDir $outPath -SbomPath $sbom -CacheDir (Join-Path $outPath ".cache")
+  if ($LASTEXITCODE -ne 0) { throw "full package build failed with exit code $LASTEXITCODE" }
+  $fullZip = Join-Path $outPath "GateDock-v$version-windows-x64-full.zip"
+  if (-not (Test-Path -LiteralPath $fullZip -PathType Leaf)) { throw "Missing full package: $fullZip" }
+
+  $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+  $fullHash = (Get-FileHash -LiteralPath $fullZip -Algorithm SHA256).Hash.ToLowerInvariant()
+  $sums = Join-Path $outPath "SHA256SUMS.txt"
+  $sumsText = "$hash  $(Split-Path -Leaf $artifact)`n$fullHash  $(Split-Path -Leaf $fullZip)`n"
+  [IO.File]::WriteAllText($sums, $sumsText, (New-Object Text.UTF8Encoding($false)))
 
   $result = [ordered]@{
     version = $version
     artifact = $artifact
     bytes = (Get-Item -LiteralPath $artifact).Length
     sha256 = $hash
+    fullPackage = $fullZip
+    fullPackageBytes = (Get-Item -LiteralPath $fullZip).Length
+    fullPackageSha256 = $fullHash
     signed = [bool]$Sign
     checksums = $sums
     sbom = $sbom

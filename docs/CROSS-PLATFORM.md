@@ -1,6 +1,6 @@
 # 跨平台（macOS / Android）可行性说明
 
-> 适用于 v0.12.1。当前仍为 Windows 优先实现：桌面主体可在 macOS 编译检查，但 macOS 的打包、签名/公证、系统代理、TUN 与正式接管尚未完成；这份文档说明已落地的边界与后续路线。
+> 适用于 v0.13.0。当前仍为 Windows 优先实现：桌面主体可在 macOS 编译检查，但 macOS 的打包、签名/公证、系统代理、TUN 与正式接管尚未完成；这份文档说明已落地的边界与后续路线，包括把“完整包 + 内核更新检查”思路延展到 macOS 与 Android 的可能性。
 
 ## 1. 可以复用的部分
 
@@ -8,6 +8,7 @@
 - Tauri 2 支持 Windows / macOS / Linux 桌面端，主体 UI 壳与 IPC 结构可复用。
 - Rust 侧与平台无关的部分：SQLite 读取、路由规则模型与诊断、历史统计、备份差异、配置生成/校验（`standalone/config.rs`、`standalone/parser.rs` 的大部分）。
 - v0.12.1 新增 `src-tauri/src/platform.rs` 平台抽象：进程探测、TUN 网卡探测、开机自启、系统代理查询、打开目录与 `curl` 程序选择均通过统一函数分发。Windows 实现保持原生 Win32 API（Toolhelp / IP Helper / 注册表）；非 Windows 实现使用 `pgrep`/`ps`、Linux sysfs、macOS LaunchAgent、Linux XDG autostart 与 `scutil --proxy`。
+- v0.13.0 的“完整包随包内核 / Wintun、首次启动自动启用、`runtime-sources.json` 资产模板与 GitHub Release 官方摘要校验、更新检查缓存”是平台无关的产品机制：macOS 可复用同一套 Rust 逻辑与 UI，只需改为打包对应 arch 的 darwin 内核（通常使用 `utun`，不需要 `wintun.dll`）；Android 则需把桌面进程模型替换为 `VpnService` + `libbox` 等移动端内核，但“固定版本 + 许可证/第三方声明/SBOM + 更新检查”的发布框架可以复用（详见第 6 节）。
 
 ## 2. 当前 Windows 绑定点
 
@@ -21,7 +22,7 @@
 | 管理员提权 | Windows UAC 重启 | macOS 无 UAC；需要授权 helper（SMJobBless / osascript）管理 TUN/系统代理 |
 | 系统代理 / TUN / 正式接管 | `platform::system_proxy_enabled` 查询已分层；`standalone/takeover.rs` 写入仍仅 Windows，非 Windows 明确返回“仅支持 Windows / 请先使用隔离模式” | macOS 网络服务 `networksetup`、Linux TUN 权限与桌面代理设置；需要 helper 与回滚测试 |
 | 连接端口枚举 | 主模式中仍有 Windows `netstat.exe` 调用 | macOS/Linux 需要 `lsof`/`ss` 或 netlink 适配 |
-| 第三方内核 | Windows `.exe`、`wintun.dll` | macOS 需要 darwin 架构二进制与 utun 支持；Android 需要 Android 专用核心与 VPNService |
+| 第三方内核 | Windows `.exe`、`wintun.dll`；v0.13.0 完整包内置 sing-box 与 wintun | macOS 完整包需改为 darwin 通用/双架构二进制（`sing-box` / `mihomo` / `xray` 的 darwin 构建），TUN 使用系统 `utun`（不需要 wintun）；Android 需要 `libbox` / Android 专用核心与 `VpnService`，不能直接打包桌面 exe |
 | v2rayN 数据兼容 | Windows v2rayN 7.x 路径/数据库 | v2rayN 本身是 Windows 桌面程序；macOS 只能支持独立模式或导入其数据的用户副本 |
 
 ## 3. macOS 路线（可行性较高）
@@ -49,3 +50,17 @@ Android 与桌面端有本质差异：
 3. **Android 可行性验证（PoC）**：先做只读节点列表 + sing-box `libbox` 连接验证，不先做完整 UI；确认 VPNService、后台保活、策略合规后再投入完整开发。
 
 > 任何平台移植都不应破坏 Windows 现有的安全边界：最小权限 capability、严格 CSP、写前备份、不静默提权、不杀进程原则应保持一致。
+
+## 6. 完整包与更新检查的跨平台复用设想
+
+Windows v0.13.0 已经验证了“精简包 + 完整包”的双产物模式，后续平台可以沿用同一工程框架，但每个平台的产物格式、TUN 组件与签名流程必须独立：
+
+| 平台 | 可能的完整包形态 | 随包内核 / TUN 组件 | 关键前置工作 |
+| --- | --- | --- | --- |
+| Windows（已实现） | `.zip`：`GateDock.exe` + `cores/sing-box/` + `wintun.dll` + `licenses/` + SBOM | 官方 sing-box 1.14.10 + Wintun 0.14.1（Prebuilt Binaries License） | 已完成；后续可评估安装器、代码签名与更新器 |
+| macOS | `.app`（可再封装 `.dmg`），`Contents/Resources/cores/sing-box/` 与 `Resources/licenses/`；`bundled_cores_root` 已有 `Resources/cores` 查找分支 | 对应 `darwin-amd64` / `darwin-arm64` 的官方 sing-box（TUN 走系统 `utun`，不打包 wintun）或 universal 组合 | Tauri macOS 打包、Apple Developer 签名与 notarization、Network Extension / helper 授权、`networksetup` 系统代理写入与回滚、真机 TUN 测试、`assetTemplate` 增加平台/架构字段 |
+| Android | APK/AAB（可选“内置内核”变体）；不使用桌面 exe 与 `cores/` 目录，而是随 APK 打包对应 ABI 的 `libbox` / Android 原生库 | sing-box `libbox` 或 Android 兼容核心；TUN 由 `VpnService` 提供 | 原生 VPNService 插件与前台通知、ABI 拆分/体积控制、Google Play VPN 政策与隐私声明、签名与商店/渠道分发；内核更新检查需改为查询可用的 Android 内核版本并在应用内安全替换或提示升级 APK |
+
+- 更新检查清单可以扩展为“每平台独立 manifest”：在 `runtime-sources.json` 增加 `platform` / `arch` 与对应 `assetTemplate`、`sha256`，或按平台拆分为 `runtime-sources-windows.json` / `runtime-sources-macos.json` / `runtime-sources-android.json`，保持同样的人工确认与回滚机制。
+- 许可证与 SBOM 仍需随每个平台的完整包/APK 附带：GPL 组件必须提供对应源码获取说明；macOS 不需要 Wintun 许可；Android 需核对 `libbox` 与 ABI 库的许可证及 Play 政策。
+- 上述内容仅为后续可能性与工程拆分说明，**不属于 v0.13.0 已实现范围**；当前仅 Windows 构建与发布工作流已落地。

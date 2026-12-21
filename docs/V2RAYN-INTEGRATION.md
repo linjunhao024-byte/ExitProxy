@@ -1,11 +1,11 @@
 # v2rayN 集成 / 内嵌方案评估
 
-> 结论先行：**不建议把完整 v2rayN 直接内嵌进 GateDock 作为内置组件**。近期推荐保持“外部可选 v2rayN + 只读数据兼容 + 独立内核运行时（sing-box / Mihomo / Xray）”的结构；中长期把独立模式的内核获取、校验与更新做成 GateDock 自己的运行时管理，逐步减少对 v2rayN 安装目录的复制依赖。
+> 结论先行：**不建议把完整 v2rayN 直接内嵌进 GateDock 作为内置组件**。当前（v0.13.0）采用“外部可选 v2rayN + 只读数据兼容 + 独立内核运行时（sing-box / Mihomo / Xray）+ 精简包/完整包双发行”的结构；完整包在 Windows Release 中附带未修改的官方 sing-box 与 `wintun.dll`，首次启动自动启用，精简包可在线安装、离线导入或检查更新。这样既不需要用户事先安装 v2rayN，也避免承担打包整个 C#/.NET 桌面程序的许可证、体积与维护成本。
 
 ## 1. 现状依赖到底重在哪
 
 - 主模式只做**只读**：打开 v2rayN 7.x 的 `guiConfigs/guiNDB.db` 与 `guiNConfig.json`，写入前先备份。退出码/开关等行为依赖 v2rayN 自身运行。
-- 独立模式首次导入/准备运行时时，会从用户本机 v2rayN 目录复制 sing-box / Xray / Mihomo、`wintun.dll`、GeoIP/GeoSite 与 `.srs` 规则集到独立目录。
+- 独立模式首次导入/准备运行时时，默认从 GateDock 自己的运行时管理器获取内核与规则集（完整包可先自动启用内置 sing-box + `wintun.dll`）；仍保留从本机 v2rayN 目录复制作为兼容回退。
 - 因此“依赖重”主要不是代码库依赖，而是**运行时资产获取与版本匹配**依赖本机 v2rayN 目录；一旦 v2rayN 升级/换目录，独立模式的首次准备体验会受影响。
 
 ## 2. 可选方案对比
@@ -19,9 +19,9 @@
 
 ## 3. 许可证角度的关键点
 
-- GateDock 以 **GPL-3.0-only** 发布，与 sing-box / Mihomo / v2rayN 的 GPL-3.0 生态方向一致；Xray-core 为 MPL-2.0，作为独立可执行程序调用/分发时要保留其许可证与来源声明。
-- 若发布包**捆绑**了 GPL-3.0 上游程序（v2rayN、sing-box、Mihomo 或 `wintun.dll`），发布者必须履行 GPL 的对应源码提供与许可证告知义务。仅在源码仓库中引用/兼容数据格式不构成捆绑。
-- 最干净的做法：仓库只包含 GateDock 自身代码与构建脚本；上游二进制由用户安装或由用户显式触发的下载器从官方渠道获取，并展示许可证与校验和。
+- GateDock 以 **GPL-3.0-only** 发布，与 sing-box / Mihomo / v2rayN 的 GPL-3.0 生态方向一致；Xray-core 为 MPL-2.0；`wintun.dll` 采用 Wintun Prebuilt Binaries License（WireGuard LLC，允许随通过公开 API 使用它的软件一起分发、禁止逆向/修改/未经书面同意的单独再分发）。
+- 若发布包**捆绑**了 GPL-3.0 上游程序（v2rayN、sing-box 或 Mihomo），发布者必须履行 GPL 的对应源码提供与许可证告知义务；v0.13.0 Windows 完整包随附 `licenses/THIRD_PARTY_NOTICES.md`、`sing-box-LICENSE.txt`、`wintun-LICENSE.txt`、`SOURCE_AVAILABILITY.md` 与 `sbom.cdx.json`，并保留二进制原样。仅在源码仓库中引用/兼容数据格式不构成捆绑；源码仓库不存放上游二进制。
+- 当前实现：精简 exe 不含第三方内核；完整包内置 sing-box 1.14.10（GPL-3.0-or-later）与 Wintun 0.14.1（Prebuilt Binaries License），其余内核由 GateDock 更新检查按上游 GitHub Release 官方资产摘要校验后下载，缺少官方摘要时需用户明确确认并记录为未校验安装。
 - 不要在名称、图标、README 或界面中暗示与 v2rayN 官方有关联；本仓库在 README、NOTICE 与界面中均明确非官方声明。
 
 ## 4. 推荐的工程路线
@@ -31,11 +31,12 @@
 2. 独立模式保留从 v2rayN 目录导入的能力，但将“导入”与“运行时准备”解耦；
 3. 文档与界面明确第三方内核的许可证和非官方关系。
 
-### 阶段 2（运行时管理器）
-1. 增加 `runtime-sources.json`（内核名、版本、官方 URL、SHA-256、许可证链接）——**已落地**（v0.11.0 收尾，配套下载校验、原子替换与回滚）；
-2. 下载到临时目录 → 校验哈希 → 原子替换 → 失败回滚；
-3. 支持完全离线导入本地二进制；支持自定义镜像但默认校验哈希；
-4. 仅复制/使用用户本机已有的 `wintun.dll` 时提示其许可证来源，或引导使用官方签名分发。
+### 阶段 2（运行时管理器，v0.11.0 → v0.13.0 已落地扩展）
+1. 增加 `runtime-sources.json`（内核名、版本、官方 URL、SHA-256、许可证链接、资产名模板）——**已落地**（v0.11.0 收尾，v0.13.0 增加 `assetTemplate` 与 GitHub Release 更新检查）；
+2. 下载到临时目录 → 校验哈希 → 原子替换 → 失败回滚——**已落地**；
+3. 支持完全离线导入本地二进制；支持自定义镜像但默认校验哈希——**已落地**；
+4. 内置完整包（`scripts/bundled-runtime.json` + `scripts/build-full-package.ps1`），随包附带未修改的官方 sing-box 与 `wintun.dll` 及完整许可证/源码说明/SBOM；首次启动自动启用内置内核——**已落地（v0.13.0 Windows）**；
+5. `wintun.dll` 许可证为 Wintun Prebuilt Binaries License；界面与文档已纠正早期“GPL-2.0”误写。
 
 ### 阶段 3（协议/版本适配层）
 1. 将 v2rayN 数据库字段映射封装在 `v2rayn-compat` 模块（单独的 schema 检测与降级）；

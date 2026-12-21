@@ -91,6 +91,65 @@ def npm_components() -> list[dict]:
     return components
 
 
+def bundled_components() -> list[dict]:
+    """Components redistributed in the Windows full package (not source build deps)."""
+    runtime_manifest = ROOT / "src-tauri" / "runtime-sources.json"
+    bundled_meta = ROOT / "scripts" / "bundled-runtime.json"
+    if not runtime_manifest.is_file() or not bundled_meta.is_file():
+        return []
+    sources = json.loads(runtime_manifest.read_text(encoding="utf-8")).get("sources", [])
+    meta = json.loads(bundled_meta.read_text(encoding="utf-8"))
+    bundled_ids = set(meta.get("bundledCores", []))
+    components = []
+    for source in sources:
+        if source.get("id") not in bundled_ids:
+            continue
+        raw_version = str(source.get("version", ""))
+        version = raw_version[1:] if raw_version[:1] in ("v", "V") else raw_version
+        project = str(source.get("project", "")).rstrip("/")
+        repo = project.removeprefix("https://github.com/")
+        comp = {
+            "type": "application",
+            "bom-ref": f"pkg:github/{repo}@{version}",
+            "name": str(source.get("id", "")),
+            "version": version,
+            "purl": f"pkg:github/{repo}@{version}",
+            "licenses": [{"license": {"id": str(source.get("license", ""))}}],
+            "externalReferences": [
+                {"type": "website", "url": project},
+                {"type": "vcs", "url": project},
+                {"type": "distribution", "url": str(source.get("url", ""))},
+            ],
+            "properties": [
+                {"name": "gatedock:distribution", "value": "windows-x64-full"},
+                {"name": "gatedock:archive", "value": str(source.get("asset", ""))},
+            ],
+        }
+        sha256 = str(source.get("sha256", ""))
+        if len(sha256) == 64:
+            comp["hashes"] = [{"alg": "SHA-256", "content": sha256}]
+        components.append(comp)
+    wintun = meta.get("wintun")
+    if isinstance(wintun, dict):
+        version = str(wintun.get("version", ""))
+        comp = {
+            "type": "library",
+            "bom-ref": f"pkg:generic/wintun@{version}",
+            "name": "wintun",
+            "version": version,
+            "licenses": [{"license": {"name": str(wintun.get("license", "Wintun Prebuilt Binaries License"))}}],
+            "externalReferences": [{"type": "website", "url": str(wintun.get("project", ""))}],
+            "properties": [
+                {"name": "gatedock:distribution", "value": "windows-x64-full"},
+                {"name": "gatedock:archive:sha256", "value": str(wintun.get("sha256", ""))},
+                {"name": "gatedock:dll:sha256", "value": str(wintun.get("dllSha256", ""))},
+                {"name": "gatedock:license", "value": str(wintun.get("license", ""))},
+            ],
+        }
+        components.append(comp)
+    return components
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="sbom.cdx.json")
@@ -101,7 +160,7 @@ def main() -> int:
     version = package_json.get("version") or cargo_toml.get("package", {}).get("version", "0.0.0")
 
     unique: dict[str, dict] = {}
-    for comp in cargo_components() + npm_components():
+    for comp in cargo_components() + npm_components() + bundled_components():
         unique.setdefault(comp["bom-ref"], comp)
     components = [unique[k] for k in sorted(unique)]
 

@@ -641,6 +641,7 @@ export interface RuntimeSourceRecord {
   sha256: string;
   url: string;
   installedAt: number;
+  verification?: string;
 }
 
 export interface RuntimeSourceView {
@@ -659,11 +660,38 @@ export interface RuntimeSourceView {
   installedVersion: string;
   installedSha256: string;
   installedRecord?: RuntimeSourceRecord | null;
+  installedVerification: string;
   matchesManifestVersion: boolean;
+  bundledAvailable: boolean;
   backupAvailable: boolean;
   backupVersion: string;
   backupPath: string;
   backupCount: number;
+}
+
+export interface RuntimeUpdateView {
+  id: string;
+  name: string;
+  manifestVersion: string;
+  installedVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  verified: boolean;
+  verificationMethod: string;
+  sha256: string;
+  assetName: string;
+  downloadUrl: string;
+  releaseUrl: string;
+  publishedAt: string;
+  notes: string;
+  checkedAt: number;
+  error: string;
+}
+
+export interface RuntimeUpdateCheckView {
+  checkedAt: number;
+  fromCache: boolean;
+  sources: RuntimeUpdateView[];
 }
 
 export interface StandaloneAssets {

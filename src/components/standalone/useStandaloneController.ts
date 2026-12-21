@@ -20,6 +20,8 @@ import type {
   StandaloneView,
   StoreBackupEntry,
   RuntimeSourceView,
+  RuntimeUpdateCheckView,
+  RuntimeUpdateView,
 } from "../../types";
 import {
   settingsFromView,
@@ -73,6 +75,8 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
   const [runtimeMirrorUrl, setRuntimeMirrorUrlState] = useState(() => {
     try { return window.localStorage.getItem("gatedock-runtime-mirror") || ""; } catch { return ""; }
   });
+  const [runtimeUpdates, setRuntimeUpdates] = useState<RuntimeUpdateCheckView | null>(null);
+  const [runtimeUpdateChecking, setRuntimeUpdateChecking] = useState(false);
 
   function setRuntimeMirrorUrl(value: string) {
     setRuntimeMirrorUrlState(value);
@@ -156,6 +160,59 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
     } catch (err) {
       setError(String(err));
       onToast(`回滚内核失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function checkRuntimeUpdates(force = false) {
+    setRuntimeUpdateChecking(true);
+    try {
+      const result = await invoke<RuntimeUpdateCheckView>("standalone_check_runtime_updates", { force });
+      setRuntimeUpdates(result);
+    } catch (err) {
+      onToast(`检查内核更新失败：${err}`);
+    } finally {
+      setRuntimeUpdateChecking(false);
+    }
+  }
+
+  async function installLatestRuntimeSource(source: RuntimeSourceView, update: RuntimeUpdateView) {
+    if (view?.runtime.running) {
+      onToast("独立内核正在运行，请先停止内核再更新内核");
+      return;
+    }
+    let acceptUnverified = false;
+    if (!update.verified) {
+      const ok = await confirm(
+        `上游 ${source.name} ${update.latestVersion} 未提供可校验的官方 SHA-256 摘要。继续更新将无法验证下载的压缩包，但 GateDock 会先备份当前内核并保留回滚。确定继续更新吗？`,
+        { title: "更新未校验的内核", kind: "warning", okLabel: "仍然更新", cancelLabel: "取消" },
+      );
+      if (!ok) return;
+      acceptUnverified = true;
+    }
+    setBusy(`更新内核到最新版：${source.name}`);
+    setError(null);
+    try {
+      const next = await invoke<StandaloneView>("standalone_install_latest_runtime_source", {
+        sourceId: source.id,
+        mirrorBaseUrl: runtimeMirrorUrl.trim() || null,
+        acceptUnverified,
+      });
+      setView(next);
+      onToast(`${source.name} 已更新到 ${update.latestVersion}${update.verified ? "（SHA-256 校验通过）" : "（未校验，已保留回滚备份）"}`);
+      setRuntimeUpdates((prev) => prev
+        ? {
+            ...prev,
+            sources: prev.sources.map((item) => item.id === source.id
+              ? { ...item, installedVersion: update.latestVersion, updateAvailable: false, manifestVersion: update.latestVersion }
+              : item),
+          }
+        : prev);
+      void checkRuntimeUpdates(true);
+    } catch (err) {
+      setError(String(err));
+      onToast(`更新内核失败：${err}`);
     } finally {
       setBusy(null);
     }
@@ -874,6 +931,7 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
     snapshot, setSnapshot, runtimeRates, setRuntimeRates, modeBusy, setModeBusy,
     backups, setBackups, backupsBusy, setBackupsBusy,
     runtimeMirrorUrl, setRuntimeMirrorUrl, installRuntimeSource, importRuntimeArchive, rollbackRuntimeSource,
+    runtimeUpdates, runtimeUpdateChecking, checkRuntimeUpdates, installLatestRuntimeSource,
     reload, loadBackups, restoreBackup, restartElevated, setClashMode, closeConnection,
     makeHostDirect, callView, chooseImportFolder, importFromV2rayn, syncAssets, checkConfig,
     startCore, stopCore, restartCore, openDataDir, startTakeover, rollbackTakeover,
