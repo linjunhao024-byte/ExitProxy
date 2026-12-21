@@ -1,5 +1,16 @@
 # 更新日志
 
+## v0.13.3 — 2026-12-22
+
+### 安全：清理 Vite 依赖告警
+- 将 Vite 从 `5.4.21` 升级到 `6.4.6`（`@vitejs/plugin-react` 保持 `4.7.0`），一并修复其依赖 `esbuild` 的 10 项 Dependabot 告警（含 1 项 critical、1 项 high、7 项 medium、1 项 low）。
+- `npm audit --registry=https://registry.npmjs.org` 结果：0 vulnerabilities；未采纳会引入大版本迁移风险的 Vite 8 / Tailwind 4 / React 19 Dependabot PR。
+
+### P2：首屏按需加载与资源占用
+- 将 `NodeDetail`、`DiagnosticsPanel`、`RoutingPanel`、`ConnectionsPanel`、`LogsPanel`、`BackupCenterPanel`、`HistoryPanel`、`GuardPanel`、`CommandPalette`、`OnboardingWizard` 改为 `React.lazy` 动态加载；这些面板仅在打开时下载并解析对应脚本，共享 `Suspense` 加载占位。
+- 主入口 JS 从 `404.26 kB`（gzip `123.11 kB`）降至 `248.89 kB`（gzip `76.77 kB`），减少约 **38.4%** 首次解析与常驻内存；各低频面板拆分为 `4.37–37.63 kB` 独立 chunk，`StandalonePanel` 保持原有懒加载。
+- 同步更新视觉回归基线至 v0.13.3，并补充性能文档中的已落地项。
+
 ## v0.13.2 — 2026-12-22
 
 ### 修复：完整包首次启动更早启用内置内核

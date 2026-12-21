@@ -175,7 +175,7 @@ export default function StatusBar({
           <div className="brand-copy">
             <div className="brand-line">
               <h1>GateDock</h1>
-              <span className="version-chip">v0.13.2</span>
+              <span className="version-chip">v0.13.3</span>
               {isPreview && (
                 <span className="preview-chip" title="当前为浏览器样例数据预览，不会连接真实 v2rayN">
                   样例预览
