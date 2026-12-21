@@ -725,7 +725,9 @@ function makeStandaloneView(): StandaloneView {
         executablePath: `${dataDir}\\cores\\sing-box\\sing-box.exe`,
         installedVersion: "1.14.10-demo",
         installedSha256: "d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77",
+        installedVerification: "verified",
         matchesManifestVersion: true,
+        bundledAvailable: true,
         backupAvailable: true,
         backupVersion: "v1.14.9",
         backupPath: `${dataDir}\\cores\\.backup-sing-box-demo`,
@@ -746,7 +748,9 @@ function makeStandaloneView(): StandaloneView {
         executablePath: `${dataDir}\\cores\\xray\\xray.exe`,
         installedVersion: "26.11.9-demo",
         installedSha256: "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d",
+        installedVerification: "verified",
         matchesManifestVersion: true,
+        bundledAvailable: false,
         backupAvailable: false,
         backupVersion: "",
         backupPath: "",
@@ -767,7 +771,9 @@ function makeStandaloneView(): StandaloneView {
         executablePath: `${dataDir}\\cores\\mihomo\\mihomo.exe`,
         installedVersion: "",
         installedSha256: "",
+        installedVerification: "",
         matchesManifestVersion: false,
+        bundledAvailable: false,
         backupAvailable: false,
         backupVersion: "",
         backupPath: "",
@@ -775,6 +781,74 @@ function makeStandaloneView(): StandaloneView {
       },
     ],
     warnings: [],
+  };
+}
+
+function makeRuntimeUpdates() {
+  const checkedAt = now();
+  const sources = makeStandaloneView().runtimeSources;
+  const singBox = sources.find((item) => item.id === "sing-box");
+  const xray = sources.find((item) => item.id === "xray");
+  const mihomo = sources.find((item) => item.id === "mihomo");
+  return {
+    checkedAt,
+    fromCache: false,
+    sources: [
+      {
+        id: "sing-box",
+        name: "sing-box",
+        manifestVersion: "v1.14.10",
+        installedVersion: "1.14.10",
+        latestVersion: "v1.14.10",
+        updateAvailable: false,
+        verified: true,
+        verificationMethod: "github-release-digest",
+        sha256: singBox?.sha256 || "",
+        assetName: "sing-box-1.14.10-windows-amd64.zip",
+        downloadUrl: "https://github.com/SagerNet/sing-box/releases/download/v1.14.10/sing-box-1.14.10-windows-amd64.zip",
+        releaseUrl: "https://github.com/SagerNet/sing-box/releases/tag/v1.14.10",
+        publishedAt: "2026-12-18T08:28:58Z",
+        notes: "预览样例：sing-box 已是最新稳定版。",
+        checkedAt,
+        error: "",
+      },
+      {
+        id: "xray",
+        name: "Xray-core",
+        manifestVersion: "v26.11.9",
+        installedVersion: "26.11.9",
+        latestVersion: "v26.11.9",
+        updateAvailable: false,
+        verified: true,
+        verificationMethod: "github-release-digest",
+        sha256: xray?.sha256 || "",
+        assetName: "Xray-windows-64.zip",
+        downloadUrl: "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip",
+        releaseUrl: "https://github.com/XTLS/Xray-core/releases/tag/v26.11.9",
+        publishedAt: "2026-11-09T05:31:16Z",
+        notes: "预览样例：Xray-core 已是最新稳定版。",
+        checkedAt,
+        error: "",
+      },
+      {
+        id: "mihomo",
+        name: "Mihomo (Clash Meta)",
+        manifestVersion: "v1.19.35",
+        installedVersion: "",
+        latestVersion: "v1.20.0",
+        updateAvailable: true,
+        verified: true,
+        verificationMethod: "github-release-digest",
+        sha256: mihomo?.sha256 || "",
+        assetName: "mihomo-windows-amd64-v1.20.0.zip",
+        downloadUrl: "https://github.com/MetaCubeX/mihomo/releases/download/v1.20.0/mihomo-windows-amd64-v1.20.0.zip",
+        releaseUrl: "https://github.com/MetaCubeX/mihomo/releases/tag/v1.20.0",
+        publishedAt: "2026-12-20T09:47:27Z",
+        notes: "预览样例：新增协议支持与稳定性改进。",
+        checkedAt,
+        error: "",
+      },
+    ],
   };
 }
 
@@ -1723,9 +1797,12 @@ function handleCommand(cmd: string, payload: unknown): unknown {
       return makeStandaloneView();
     case "standalone_runtime_sources":
       return makeStandaloneView().runtimeSources;
+    case "standalone_check_runtime_updates":
+      return makeRuntimeUpdates();
     case "standalone_install_runtime_source":
     case "standalone_import_runtime_archive":
     case "standalone_rollback_runtime_source":
+    case "standalone_install_latest_runtime_source":
       return makeStandaloneView();
     case "standalone_restart_elevated":
       return "预览模式不执行提权重启";

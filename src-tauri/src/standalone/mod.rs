@@ -583,7 +583,9 @@ fn rule_from_value(v: &Value, idx: usize) -> StandaloneRule {
 fn standalone_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let base = crate::app_config_dir(app)
         .ok_or_else(|| "无法定位应用配置目录".to_string())?;
-    Ok(base.join("standalone"))
+    let root = base.join("standalone");
+    let _ = runtime_sources::ensure_bundled_cores(&root);
+    Ok(root)
 }
 
 fn store_path(root: &Path) -> PathBuf {

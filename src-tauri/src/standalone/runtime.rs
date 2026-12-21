@@ -103,7 +103,7 @@ pub(super) fn start_core_internal_with_admin(root: &Path, store: &StandaloneStor
     let _ = stop_core_internal();
     let exe = core_exe(root, core);
     if !exe.is_file() {
-        return Err(format!("未找到 {core} 内核，请先从 v2rayN 同步核心"));
+        return Err(format!("未找到 {core} 内核，请先在“内核与组件”中启用内置内核或安装下载内核"));
     }
     let (_c, cfg_file, warnings, _msg) = check_config_for_store(root, store)?;
     let proxy_port = store.inbound.proxy_port.max(1);
@@ -412,7 +412,14 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
         sing_box: core_exe(root, "sing-box").is_file(),
         xray: core_exe(root, "xray").is_file(),
         mihomo: core_exe(root, "mihomo").is_file(),
-        wintun: root.join("cores").join("xray").join("wintun.dll").is_file(),
+        wintun: [
+            root.join("wintun.dll"),
+            root.join("cores").join("sing-box").join("wintun.dll"),
+            root.join("cores").join("xray").join("wintun.dll"),
+            root.join("cores").join("mihomo").join("wintun.dll"),
+        ]
+        .iter()
+        .any(|path| path.is_file()),
         geo_data: root.join("cores").join("xray").join("geosite.dat").is_file() && root.join("cores").join("xray").join("geoip.dat").is_file(),
         clash_mmdb: root.join("cores").join("mihomo").join("Country.mmdb").is_file() || root.join("cores").join("mihomo").join("geoip.metadb").is_file(),
         rulesets: rulesets_count,
@@ -434,7 +441,7 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
             warnings.push("有订阅更新失败，请查看“节点与订阅”".to_string());
         }
         if !core_installed {
-            warnings.push(format!("{core} 内核文件不存在，请同步核心"));
+            warnings.push(format!("{core} 内核文件不存在，请在“内核与组件”中启用或安装内核"));
         }
     } else if config_path_hint.as_deref().map(|p| !p.trim().is_empty()).unwrap_or(false) && !root.exists() {
         warnings.push("独立数据目录尚未创建，首次导入会自动复制核心与规则集".to_string());

@@ -71,7 +71,7 @@ export default function OnboardingWizard({ onClose, onChooseFolder, onOpenStanda
                 <strong>独立内核 · 不依赖 v2rayN</strong>
                 <span>跨平台路线与长期主推方向</span>
               </div>
-              <p className="core-empty">支持 sing-box / Mihomo / Xray、Clash 订阅、策略组、规则提供者与官方内核来源校验。</p>
+              <p className="core-empty">支持 sing-box / Mihomo / Xray、Clash 订阅、策略组、规则提供者与官方内核来源校验。完整包已内置 sing-box 与 wintun.dll，首次打开自动启用；精简包可在线安装、离线导入或检查更新。</p>
               <div className="core-actions">
                 <button type="button" className="btn btn-primary btn-sm" onClick={onOpenStandalone}>
                   <Cpu size={15} aria-hidden="true" />

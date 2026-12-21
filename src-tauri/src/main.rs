@@ -3201,7 +3201,9 @@ fn main() {
             standalone::standalone_runtime_sources,
             standalone::standalone_install_runtime_source,
             standalone::standalone_import_runtime_archive,
-            standalone::standalone_rollback_runtime_source
+            standalone::standalone_rollback_runtime_source,
+            standalone::standalone_check_runtime_updates,
+            standalone::standalone_install_latest_runtime_source
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

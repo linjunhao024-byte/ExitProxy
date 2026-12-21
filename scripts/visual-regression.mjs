@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * GateDock visual regression (v0.12.1)
+ * GateDock visual regression (v0.13.0)
  *
  * Uses the existing browser preview mock (`?preview=1&nodes=260`) and
  * Playwright Core (no bundled browser) to capture deterministic screenshots
@@ -313,7 +313,7 @@ async function main() {
 
   const failed = results.filter((r) => r.status === "fail" || r.status === "missing-baseline");
   const report = {
-    version: "0.12.1",
+    version: "0.13.0",
     mode: update ? "update" : "compare",
     baseUrl,
     viewport: { 500: "500x766", 320: "320x568" },

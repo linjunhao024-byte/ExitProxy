@@ -1,5 +1,20 @@
 # 更新日志
 
+## v0.13.0 — 2026-12-21
+
+### 完整包与内置内核
+- GitHub Release 在精简单 exe（lite）之外新增 Windows x64 完整包 `GateDock-v0.13.0-windows-x64-full.zip`：内置固定版本官方 sing-box `v1.14.10` 与 `wintun.dll` `0.14.1`，附 `licenses/`（GateDock、sing-box、Wintun 许可证、`THIRD_PARTY_NOTICES.md`、`SOURCE_AVAILABILITY.md`）、`BUNDLED_RUNTIME.json` 与 `sbom.cdx.json`；`SHA256SUMS.txt` 同时覆盖 exe 与完整包。
+- 完整包首次启动时自动检测并启用内置 sing-box 与 `wintun.dll`（`runtime_sources::ensure_bundled_cores`），不覆盖用户已安装的内核；精简包仍可在线安装、离线导入或从更新检查获取内核。
+- 新增 `scripts/build-full-package.ps1` 与 `scripts/bundled-runtime.json`，下载官方压缩包到 `release/.cache` 并校验固定 SHA-256、校验解压后的 `wintun.dll` 哈希后组装；`scripts/release-windows.ps1`、`scripts/generate-sbom.py`、`scripts/verify-release.ps1`、`.github/workflows/release.yml` 同步支持完整包、SBOM bundled 组件与完整包的 provenance / SBOM 证明。
+
+### 内核更新检查与校验规则
+- 新增“检查内核更新”：查询 sing-box / Mihomo / Xray 官方 GitHub `releases/latest`，按 `assetTemplate` 匹配 Windows 资产、读取 GitHub Release 资产官方 `digest`（`sha256:...`），与内置清单/已安装版本比较；展示上游版本、发布日期、更新说明、官方摘要校验状态与 Release 链接；结果缓存于 `runtime/update-check.json`（成功 6 小时、错误 5 分钟，可强制刷新）。
+- 新增一键“更新到最新版本”：后端重新查询上游后下载；有官方 digest 时严格校验并记录 `verified`；上游无 digest 时需用户明确确认，记录 `unverified`；始终先备份旧内核并支持回滚，内核运行中禁止替换。
+- 纠正 `wintun.dll` 许可证描述：实际为 Wintun Prebuilt Binaries License（WireGuard LLC），非 GPL-2.0；同步更新界面、README、`THIRD_PARTY_NOTICES.md` 与相关文档。
+
+### 文档
+- 更新 `README.md`、`README.en.md`、`docs/RELEASE.md`、`docs/ARCHITECTURE.md`、`docs/CROSS-PLATFORM.md`（补充完整包/更新检查在 macOS、Android 的复用设想与前置条件）、`docs/PERFORMANCE.md`、`docs/V2RAYN-INTEGRATION.md`、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`。
+
 ## v0.12.1 — 2026-12-21
 
 ### 发布供应链修复
@@ -22,7 +37,7 @@
 
 ### P1：独立内核管理器收口
 - 官方内核来源支持镜像前缀或 `{url}` 模板重写下载地址，并新增离线 `.zip` 导入（`standalone_import_runtime_archive`：复制临时副本后做 SHA-256 校验与原子安装，不改动用户原文件）。
-- 新增 `RuntimeSourcesCard`：在独立内核“设置与内核”中展示官方清单、已安装/版本匹配/备份状态、许可标签，提供安装/更新、离线导入、回滚、镜像地址输入与 `wintun.dll` GPL-2.0 许可及本地检测状态。
+- 新增 `RuntimeSourcesCard`：在独立内核“设置与内核”中展示官方清单、已安装/版本匹配/备份状态、许可标签，提供安装/更新、离线导入、回滚、镜像地址输入与 `wintun.dll` 许可及本地检测状态（许可描述在 v0.13.0 纠正为 Wintun Prebuilt Binaries License）。
 - 新增镜像 URL 重写与离线导入校验 Rust 单测；`runtimeMirrorUrl` 通过前端 `localStorage` 保存。
 
 ### P1：跨平台 platform 抽象层
