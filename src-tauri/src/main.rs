@@ -3086,6 +3086,7 @@ fn main() {
         )
         .setup(|app| {
             migrate_legacy_app_data(app.handle());
+            standalone::prepare_runtime_root(app.handle());
             apply_window_state(app.handle());
             if let Some(saved) = read_saved_path(app.handle()) {
                 set_watch_root(PathBuf::from(saved));

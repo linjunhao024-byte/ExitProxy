@@ -1,7 +1,7 @@
 {
   "name": "gatedock",
   "private": true,
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "GateDock - 本地代理节点、订阅与运行状态桌面控制台（兼容 v2rayN 数据格式的独立开源项目）",
   "license": "GPL-3.0-only",
   "type": "module",

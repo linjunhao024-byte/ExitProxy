@@ -588,6 +588,14 @@ fn standalone_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(root)
 }
 
+/// Applies bundled-core provisioning during application startup rather than waiting
+/// for the first standalone view refresh or subscription scheduler tick.
+pub(crate) fn prepare_runtime_root(app: &tauri::AppHandle) {
+    if let Ok(root) = standalone_root(app) {
+        let _ = fs::create_dir_all(&root);
+    }
+}
+
 fn store_path(root: &Path) -> PathBuf {
     root.join("store.json")
 }

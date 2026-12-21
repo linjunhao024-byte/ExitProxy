@@ -1,5 +1,15 @@
 # 更新日志
 
+## v0.13.2 — 2026-12-22
+
+### 修复：完整包首次启动更早启用内置内核
+- `standalone::prepare_runtime_root` 现在在 Tauri `.setup` 阶段直接初始化独立数据目录并触发 `ensure_bundled_cores`，不再等到首次打开独立模式视图或订阅调度器 45 秒后的首次 tick 才启用内置 sing-box / `wintun.dll`。
+- 保持原有约束：每个数据目录在进程内仅检查一次、不覆盖用户已有内核；精简包（无内置 `cores/`）仍为空操作。
+- 修复 cloud-pc-test 非交互启动观察到的首启未启用问题：v0.13.1 设置 8 秒自动退出时只写出 `settings.json`，原因是首启启用链路依赖延迟初始化；v0.13.2 完整包已在本机与 cloud-pc-test 交互式桌面会话中验证，首次启动即自动写入 sing-box / `wintun.dll` 并正常退出。
+
+### 文档
+- 更新 `docs/PERFORMANCE.md`、`README.md`、`README.en.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE.md` 至 v0.13.2。
+
 ## v0.13.1 — 2026-12-21
 
 ### P2：资源占用优化
