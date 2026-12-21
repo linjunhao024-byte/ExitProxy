@@ -27,17 +27,7 @@ import StatusBar from "./components/StatusBar";
 import SearchBar from "./components/SearchBar";
 import Overview from "./components/Overview";
 import NodeCard from "./components/NodeCard";
-import NodeDetail from "./components/NodeDetail";
 import TrafficStrip from "./components/TrafficStrip";
-import DiagnosticsPanel from "./components/DiagnosticsPanel";
-import RoutingPanel from "./components/RoutingPanel";
-import ConnectionsPanel from "./components/ConnectionsPanel";
-import LogsPanel from "./components/LogsPanel";
-import BackupCenterPanel from "./components/BackupCenterPanel";
-import HistoryPanel from "./components/HistoryPanel";
-import GuardPanel from "./components/GuardPanel";
-import CommandPalette from "./components/CommandPalette";
-import OnboardingWizard from "./components/OnboardingWizard";
 import VirtualNodeGrid from "./components/VirtualNodeGrid";
 import VirtualNodeList from "./components/VirtualNodeList";
 import NodeTableRow, { NodeTableHeader } from "./components/NodeTableRow";
@@ -78,6 +68,26 @@ import {
 } from "./theme-pref";
 
 const StandalonePanel = lazy(() => import("./components/StandalonePanel"));
+const NodeDetail = lazy(() => import("./components/NodeDetail"));
+const DiagnosticsPanel = lazy(() => import("./components/DiagnosticsPanel"));
+const RoutingPanel = lazy(() => import("./components/RoutingPanel"));
+const ConnectionsPanel = lazy(() => import("./components/ConnectionsPanel"));
+const LogsPanel = lazy(() => import("./components/LogsPanel"));
+const BackupCenterPanel = lazy(() => import("./components/BackupCenterPanel"));
+const HistoryPanel = lazy(() => import("./components/HistoryPanel"));
+const GuardPanel = lazy(() => import("./components/GuardPanel"));
+const CommandPalette = lazy(() => import("./components/CommandPalette"));
+const OnboardingWizard = lazy(() => import("./components/OnboardingWizard"));
+
+function PanelLoading() {
+  return (
+    <div className="modal-overlay">
+      <div className="modal-panel panel-loading" role="status">
+        正在加载面板…
+      </div>
+    </div>
+  );
+}
 
 function forcedThemeFromQuery(): "dark" | "light" | null {
   const value = new URLSearchParams(window.location.search).get("theme");
@@ -1099,17 +1109,19 @@ function App() {
           </Suspense>
         )}
         {onboardingOpen && (
-          <OnboardingWizard
-            onClose={dismissOnboarding}
-            onChooseFolder={() => {
-              dismissOnboarding();
-              void chooseFolder();
-            }}
-            onOpenStandalone={() => {
-              dismissOnboarding();
-              setActivePanel("standalone");
-            }}
-          />
+          <Suspense fallback={<PanelLoading />}>
+            <OnboardingWizard
+              onClose={dismissOnboarding}
+              onChooseFolder={() => {
+                dismissOnboarding();
+                void chooseFolder();
+              }}
+              onOpenStandalone={() => {
+                dismissOnboarding();
+                setActivePanel("standalone");
+              }}
+            />
+          </Suspense>
         )}
         {toast && (
           <div className="toast" role="status">
@@ -1539,8 +1551,9 @@ function App() {
         </footer>
       </main>
 
-      {selectedNode && detailView && (
-        <NodeDetail
+      <Suspense fallback={<PanelLoading />}>
+        {selectedNode && detailView && (
+          <NodeDetail
           node={selectedNode}
           nodes={nodes}
           configPath={dashboard.configPath}
@@ -1699,6 +1712,7 @@ function App() {
           }}
         />
       )}
+      </Suspense>
 
       {toast && (
         <div className="toast" role="status">
