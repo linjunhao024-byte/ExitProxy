@@ -1,6 +1,6 @@
 [package]
 name = "gatedock"
-version = "0.13.3"
+version = "0.13.4"
 edition = "2021"
 description = "GateDock desktop console for local proxy runtimes and v2rayN-compatible profiles"
 license = "GPL-3.0-only"
