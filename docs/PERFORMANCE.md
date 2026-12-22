@@ -79,11 +79,11 @@
 python scripts/make-v2rayn-fixture.py "$env:TEMP\gatedock-fixture-260" --nodes 260
 python scripts/make-v2rayn-fixture.py "$env:TEMP\gatedock-fixture-1000" --nodes 1000
 
-# 运行基准（默认 260 / 1000 节点，30 秒空闲采样；脚本会自动生成夹具）
+# 运行基准（默认 260 / 1000 节点，隔离配置目录，输出 JSON；推荐 10 秒稳定窗）
 pwsh -File scripts/benchmark-runtime.ps1 `
   -ExePath .\src-tauri\target\release\gatedock.exe `
-  -IdleSeconds 30 -SettleSeconds 6 `
-  -OutputPath docs\performance-baseline-v0.12.1.json
+  -SettleSeconds 10 -IdleSeconds 15 `
+  -OutputPath docs\performance-baseline-v0.13.3.json
 ```
 
 - 隔离配置目录：脚本写入 `%TEMP%\gatedock-bench-fixtures\config-<N>\settings.json`，通过 `GATEDOCK_CONFIG_DIR` 启动被测 exe，使应用跳过旧数据迁移且不接触真实 `%APPDATA%\com.gatedock.app` 数据。
@@ -125,7 +125,22 @@ v0.13.0 新增“完整包内置内核 / 更新检查”，设计上保持轻量
 | 安装包体积分层 | 完整包包含 sing-box 与 wintun 会显著增大下载体积；评估提供“单文件完整 exe（自解压资源）”或安装器以减少重复分发，同时保留精简 exe | 改善首次使用体验；需保持许可证、SBOM 与校验链完整 |
 | 完整包启动扫描延迟 | ~~当前 `ensure_bundled_cores` 每次 `standalone_root` 调用都会检查内置目录；可用 `OnceLock`/一次性标记在进程内只检查一次~~ **v0.13.1 已落地**：按数据目录在进程内只检查一次；**v0.13.2 已落地**：在 Tauri `.setup` 启动阶段立即做首次检查与启用，不再等订阅调度器首个 45 秒 tick | 减少独立模式多次视图刷新时的文件系统探测，并确保完整包首次启动即启用内置内核；测试需注意每进程仅首次启用 |
 
-> v0.13.0 尚未重新跑 260 / 1000 节点性能基准，沿用 v0.12.1 基线作为回归参照；下次发布前可在同机跑 `scripts/benchmark-runtime.ps1` 并新增 `docs/performance-baseline-v0.13.0.json`。
+> v0.13.0–0.13.2 未重新跑 260 / 1000 节点性能基准，沿用 v0.12.1 基线作为回归参照；v0.13.3 已补测，见 4.2。
+
+## 4.2 v0.13.3 实测基线（2026-12-22）
+
+环境与 v0.12.1 相同机器（Windows 11 NT 10.0.26200、AMD64 16 逻辑处理器、15.3 GB 内存），被测发布件 `GateDock-v0.13.3-windows-x64.exe`（20,320,768 字节，SHA-256 `165f0e5b…b0fe3`）。本次使用 `-SettleSeconds 10 -IdleSeconds 15`（原始数据见 `docs/performance-baseline-v0.13.3.json`）：实测发现 4–6 秒 settle 会混入 WebView2/首屏收尾工作导致空闲 CPU 偏高（同一 exe 4 秒 settle 时 9.3%–3.9%，10 秒后回落到 2.7%），因此新基线固定 10 秒稳定窗。
+
+| 节点数 | 进程树进程数 | 冷启动到窗口 | ready | 稳定期工作集 | 空闲 15s 后工作集 | 私有内存 | 空闲 CPU 时间 | 单核占用 | 全核占用 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 260 | 7 | 213 ms | 216 ms | 445.54 MB | 449.05 MB | 517.02 MB | 406.25 ms | 2.708% | 0.169% |
+| 1000 | 7 | 161 ms | 179 ms | 532.20 MB | 532.12 MB | 610.82 MB | 609.37 ms | 4.062% | 0.254% |
+
+与 v0.12.1 对比与解读：
+
+- 首屏 JS 从 404.26 kB 降到 248.89 kB（gzip 123.11 → 76.77 kB），260 节点稳定工作集 453.14 → 449.05 MB、1000 节点 540.91 → 532.12 MB，分别减少约 4.1 MB / 8.8 MB；内存绝对量仍主要由 WebView2 进程树占据，继续优化的重点应放在隐藏到托盘时释放渲染缓存与列表增量更新。
+- 冷启动数字受 Windows 文件缓存与 WebView2 预热门槛影响较大（首次 260 节点 213 ms、随后 1000 节点 161 ms，均明显低于 v0.12.1 的 859 ms 首启），不宜单独作为版本快慢结论；后续基准则固定 10 秒 settle 并记录预热状态。
+- 空闲 CPU 仍为 2.7%–4.1% 单核（全核 0.17%–0.25%），与 v0.12.1 同量级但 1000 节点偏高；采样噪声和 WebView2 后台任务占比较大，后续评估托盘隐藏时暂停流量条轮询/释放渲染资源的收益。
 
 ## 5. 后续验证建议
 

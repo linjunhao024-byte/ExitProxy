@@ -1,5 +1,14 @@
 # 更新日志
 
+## v0.13.4 — 2026-12-22
+
+### 发布供应链加固
+- GitHub Actions 工作流中的全部第三方 Action 固定到完整 commit SHA（保留版本注释）：`actions/checkout`、`actions/setup-node`、`actions/setup-python`、`actions/upload-artifact`、`actions/attest-build-provenance`、`actions/attest`、`Swatinem/rust-cache`、`rustsec/audit-check`、`softprops/action-gh-release`，以及原先引用 `master` 分支的 `dtolnay/rust-toolchain`（固定到 2026-12-22 的 `d915a31d…`）。避免上游标签/分支被改写导致发布工作流被替换。
+
+### 性能基线与测试可复现性
+- 补测 v0.13.3 发布件在 260 / 1000 节点下的运行时基线（`docs/performance-baseline-v0.13.3.json`）：稳定期工作集 445.54 / 532.20 MB，较 v0.12.1 分别下降约 4.1 / 8.8 MB；空闲单核 CPU 2.71% / 4.06%。
+- 基准文档补充 settle 窗口敏感性说明：4–6 秒 settle 会混入 WebView2 首屏收尾工作，后续基准固定 `-SettleSeconds 10 -IdleSeconds 15` 以稳定比较；同步更新 README 基准命令与 `docs/PERFORMANCE.md`。
+
 ## v0.13.3 — 2026-12-22
 
 ### 安全：清理 Vite 依赖告警
