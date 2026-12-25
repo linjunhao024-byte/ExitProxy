@@ -33,11 +33,11 @@ function SourceRow({ source, c, update }: { source: RuntimeSourceView; c: Standa
           <span className="mini-tag mini-tag-quiet">{source.version}</span>
           {source.bundledAvailable && <span className="mini-tag core-tag-ok">完整包内置</span>}
           <span className={`mini-tag ${source.installed ? (source.matchesManifestVersion ? "core-tag-ok" : "core-tag-warn") : "mini-tag-quiet"}`}>
-            {source.installed ? (source.matchesManifestVersion ? "已安装 · 匹配清单" : `已安装 ${source.installedVersion || "未知版本"}`) : "未安装"}
+            {source.installed ? (source.matchesManifestVersion ? "已安装" : `已安装 ${source.installedVersion || "未知版本"}`) : "未安装"}
           </span>
-          {unverifiedInstalled && <span className="mini-tag core-tag-warn">未经官方摘要校验</span>}
+          {unverifiedInstalled && <span className="mini-tag core-tag-warn">未经官方校验</span>}
           {source.backupAvailable && (
-            <span className="mini-tag core-tag-warn">可回滚 {source.backupVersion || "上一版本"} · {source.backupCount} 份</span>
+            <span className="mini-tag core-tag-warn">可回滚至 {source.backupVersion || "上一版本"}</span>
           )}
           <span className="mini-tag mini-tag-quiet">{source.license}</span>
         </div>
@@ -141,10 +141,9 @@ export default function RuntimeSourcesCard({ c }: { c: StandaloneController }) {
   return (
     <section className="core-card">
       <div className="route-list-head">
-        <strong>独立内核来源与版本管理</strong>
+        <strong>内核版本</strong>
         <span>
-          完整包内置 · 官方 Release 更新检查 · SHA-256 校验 · 自定义镜像 / 离线导入 / 回滚
-          {checkedAt ? ` · 上次检查 ${checkedAt}${runtimeUpdates?.fromCache ? "（缓存）" : ""}` : ""}
+          {checkedAt ? `上次检查 ${checkedAt}${runtimeUpdates?.fromCache ? "（缓存）" : ""}` : "sing-box · Xray · Mihomo"}
         </span>
         <button
           type="button"
@@ -159,13 +158,11 @@ export default function RuntimeSourcesCard({ c }: { c: StandaloneController }) {
       </div>
       <div className="inline-note">
         <ShieldCheck size={16} aria-hidden="true" />
-        <span>
-          官方版本、下载地址与 SHA-256 内嵌于 <code>runtime-sources.json</code>。完整包已内置固定版本的 sing-box 与 wintun.dll，首次启动会自动启用内置内核，无需先联网下载。检查更新会查询上游 GitHub Release，优先使用 GitHub 提供的官方 SHA-256 资产摘要校验下载包；若上游未提供摘要，会在更新前明确提示确认，并先备份旧内核以支持回滚。安装、离线导入、更新或回滚前需要先停止内核。
-        </span>
+        <span>下载包校验 SHA-256，旧内核自动备份。安装、回滚或切换版本前请先停止内核。</span>
       </div>
       <div className="route-edit-grid route-edit-grid-2">
         <label className="route-field">
-          <span>自定义下载镜像前缀（可选，留空使用官方 GitHub Release）</span>
+          <span>下载镜像（可选）</span>
           <input
             className="route-input"
             value={runtimeMirrorUrl}
@@ -187,18 +184,18 @@ export default function RuntimeSourcesCard({ c }: { c: StandaloneController }) {
       <div className="inline-note is-warn">
         <AlertTriangle size={16} aria-hidden="true" />
         <span>
-          TUN 模式依赖第三方 <code>wintun.dll</code>（Wintun 0.14.1，WireGuard LLC 的 Prebuilt Binaries License；该许可允许在仅通过其公开 API 使用的软件旁随包分发，完整许可文本随完整包提供并收录于仓库 <code>THIRD_PARTY_NOTICES.md</code>）。完整包已内置官方 <code>wintun.dll</code>；精简包不会内置，需要用户自行通过官方渠道或离线导入获取。
+          TUN 模式需要 <code>wintun.dll</code>（0.14.1，Prebuilt Binaries License）。完整包已内置，精简包需自行准备。
         </span>
       </div>
       {view.assets.wintun ? (
         <p className="core-config-line">
           <CheckCircle2 size={14} aria-hidden="true" />
-          <span>已检测到本地 wintun.dll；完整包内置版本会在首次启动时自动启用。</span>
+          <span>已检测到 wintun.dll</span>
         </p>
       ) : (
         <p className="core-config-line is-bad">
           <AlertTriangle size={14} aria-hidden="true" />
-          <span>尚未检测到 wintun.dll；TUN 模式可能无法启动（完整包可直接启用内置版本，精简包需自行获取）。</span>
+          <span>未检测到 wintun.dll，TUN 模式不可用。</span>
         </p>
       )}
     </section>

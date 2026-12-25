@@ -548,7 +548,7 @@ export default function RoutingPanel({
           <div className="inline-note">
             <Info size={15} aria-hidden="true" />
             <span>
-              新增规则会插在规则列表最前面优先匹配；所有写操作（新增、编辑、启停、移动、删除）都会先自动备份 <code>guiNDB.db</code>；修改后需重启 v2rayN 服务才会生效。
+              新增规则会优先匹配；修改前自动备份 <code>guiNDB.db</code>，重启 v2rayN 后生效。
             </span>
           </div>
 
@@ -688,7 +688,7 @@ export default function RoutingPanel({
                   <p className="route-diag-note">
                     <AlertTriangle size={13} aria-hidden="true" />
                     <span>
-                      有 {diagResult.skippedRules} 条规则依赖 GeoSite/GeoIP、DNS 解析或缺失的端口/进程条件，已跳过；实际运行时可能提前命中，结果仅供参考。
+                      有 {diagResult.skippedRules} 条规则依赖 GeoIP/DNS，已跳过，结果仅供参考。
                     </span>
                   </p>
                 )}

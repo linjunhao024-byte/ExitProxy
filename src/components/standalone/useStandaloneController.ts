@@ -354,7 +354,7 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
   }
 
   async function restartElevated() {
-    const ok = await confirm("将通过 Windows UAC 以管理员身份重新启动 GateDock，用于启用 TUN 与正式接管。确定继续吗？", {
+    const ok = await confirm("将通过 Windows UAC 以管理员身份重新启动 GateDock，用于启用 TUN 与接管。确定继续吗？", {
       title: "以管理员身份重启",
       kind: "warning",
       okLabel: "继续",
@@ -507,11 +507,11 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
 
   async function startTakeover() {
     const ok = await confirm(
-      "正式接管会先备份当前独立配置和系统代理，再优雅关闭 v2rayN、切换 10808/10814、启用 sing-box TUN 与系统代理。若失败会自动恢复并重新打开 v2rayN。确定继续吗？",
-      { title: "正式接管", kind: "warning", okLabel: "开始接管", cancelLabel: "取消" },
+      "接管会先备份当前配置和系统代理，关闭 v2rayN 后切换 10808/10814 并启用 TUN 与系统代理。失败会自动恢复。确定继续吗？",
+      { title: "接管", kind: "warning", okLabel: "开始接管", cancelLabel: "取消" },
     );
     if (!ok) return;
-    await callView("正式接管", "standalone_takeover_start", undefined, "已正式接管 10808 + TUN + 系统代理");
+    await callView("接管", "standalone_takeover_start", undefined, "已接管 10808 + TUN + 系统代理");
   }
 
   async function rollbackTakeover() {

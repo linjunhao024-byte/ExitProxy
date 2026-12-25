@@ -71,7 +71,7 @@ export default function NodesTab({ c }: { c: StandaloneController }) {
                 )}
 
                 {view.subscriptions.length === 0 ? (
-                  <p className="core-empty">还没有订阅。可以添加机场订阅链接，保存后点击“更新”获取节点；也可以直接用分享链接在下方新增节点。</p>
+                  <p className="core-empty">还没有订阅。添加订阅链接或使用分享链接导入节点。</p>
                 ) : (
                   <ul className="core-list">
                     {view.subscriptions.map((sub) => (

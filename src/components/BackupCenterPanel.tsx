@@ -68,7 +68,7 @@ function kindLabel(kind: string): string {
 }
 
 function profileLabel(profile: string): string {
-  if (profile === "takeover") return "正式接管";
+  if (profile === "takeover") return "接管";
   if (profile === "isolated") return "隔离模式";
   return "未初始化";
 }
@@ -295,7 +295,7 @@ export default function BackupCenterPanel({
           {view.standaloneProfile === "takeover" && (
             <div className="inline-note is-warn">
               <AlertTriangle size={16} aria-hidden="true" />
-              <span>当前独立内核处于正式接管模式，store 备份暂不可恢复；请先在独立内核中执行「回滚接管」。</span>
+              <span>接管模式下 store 备份暂不可恢复，请先在独立内核中回滚接管。</span>
             </div>
           )}
 

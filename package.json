@@ -1,8 +1,8 @@
 {
   "name": "gatedock",
   "private": true,
-  "version": "0.13.4",
-  "description": "GateDock - 本地代理节点、订阅与运行状态桌面控制台（兼容 v2rayN 数据格式的独立开源项目）",
+  "version": "0.13.5",
+  "description": "GateDock - Windows 代理桌面客户端，支持 v2rayN 数据与 sing-box / Mihomo / Xray",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

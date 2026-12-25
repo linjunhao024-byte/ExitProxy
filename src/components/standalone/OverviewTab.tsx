@@ -36,7 +36,7 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                     <div className="inline-note is-warn">
                       <AlertTriangle size={16} aria-hidden="true" />
                       <div className="core-note-line">
-                        当前进程不是管理员权限，TUN 与正式接管需要管理员权限。
+                        当前进程不是管理员权限，TUN 与接管需要管理员权限。
                         <button type="button" className="btn btn-secondary btn-xs" onClick={() => void restartElevated()}>
                           <ShieldCheck size={13} aria-hidden="true" />
                           以管理员身份重启
@@ -50,7 +50,7 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                   <CheckCircle2 size={16} aria-hidden="true" />
                   <div>
                     <p className="core-note-line">
-                      最近一次 Clash 导入：节点 +{importResult.nodesAdded}、策略组 +{importResult.groupsAdded}、规则 +{importResult.rulesAdded}、规则提供者 +{importResult.providersAdded}、跳过不支持的节点 {importResult.skippedProxies} 个。
+                      上次导入：节点 +{importResult.nodesAdded}、策略组 +{importResult.groupsAdded}、规则 +{importResult.rulesAdded}、规则提供者 +{importResult.providersAdded}{importResult.skippedProxies > 0 ? `、跳过 ${importResult.skippedProxies} 个` : ""}。
                     </p>
                     {importResult.warnings.slice(0, 6).map((w) => (
                       <p key={w} className="core-note-line">{w}</p>
@@ -72,7 +72,7 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                 <div className="core-hero-tags">
                   <span className="mini-tag">{coreDisplayLabel(view.core)}</span>
                   <span className={`mini-tag ${view.profile === "takeover" ? "core-tag-warn" : "mini-tag-quiet"}`}>
-                    {view.profile === "takeover" ? "正式接管" : "隔离模式"}
+                    {view.profile === "takeover" ? "接管中" : "隔离模式"}
                   </span>
                   <span className={`mini-tag ${view.configOk ? "core-tag-ok" : view.configOk === false ? "core-tag-bad" : "mini-tag-quiet"}`}>
                     {view.configOk === true ? "配置有效" : view.configOk === false ? "配置有误" : "未校验"}
@@ -170,14 +170,14 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
 
               <section className="core-card">
                 <div className="route-list-head">
-                  <strong>正式接管（Phase 3）</strong>
-                  <span>10808 / 10814 + TUN + 系统代理</span>
+                  <strong>接管</strong>
+                  <span>10808 / 10814 · TUN · 系统代理</span>
                 </div>
                 {view.profile === "takeover" ? (
                   <>
                     <div className="inline-note is-warn">
                       <AlertTriangle size={16} aria-hidden="true" />
-                      <span>当前处于正式接管模式：独立 {coreDisplayLabel(view.core)} 正在接管 10808 / 10814、TUN 与系统代理；接管前的独立配置、系统代理与 v2rayN 状态已保存在本地备份中。</span>
+                      <span>已接管 10808 / 10814、TUN 与系统代理。原配置已备份。</span>
                     </div>
                     <div className="core-actions">
                       <button type="button" className="btn btn-danger btn-sm" onClick={() => void rollbackTakeover()} disabled={Boolean(busy)}>
@@ -190,15 +190,15 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                   <>
                     <div className="inline-note">
                       <ShieldCheck size={16} aria-hidden="true" />
-                      <span>正式接管前会备份当前独立配置与 Windows 系统代理，优雅关闭 v2rayN（不强杀），切换 10808/10814，并启用 TUN 与系统代理（支持 sing-box 与 Mihomo；需要管理员权限）。任何一步失败会自动恢复原配置并重新打开 v2rayN。</span>
+                      <span>关闭 v2rayN 后接管 10808 / 10814、TUN 与系统代理。需要管理员权限，失败会自动恢复。</span>
                     </div>
                     <div className="core-actions">
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => void startTakeover()} disabled={Boolean(busy) || !view.capabilities.takeover || !view.coreInstalled || !view.isAdmin}>
                         <ShieldCheck size={14} aria-hidden="true" />
-                        开始正式接管
+                        开始接管
                       </button>
-                      {!view.capabilities.takeover && <span className="core-inline-hint">{coreDisplayLabel(view.core)} 不支持正式接管与 TUN 接管，请先切换到 sing-box 或 Mihomo。</span>}
-                      {view.capabilities.takeover && !view.isAdmin && <span className="core-inline-hint">正式接管需要管理员权限，请点击上方“以管理员身份重启”。</span>}
+                      {!view.capabilities.takeover && <span className="core-inline-hint">{coreDisplayLabel(view.core)} 不支持接管，请切换至 sing-box 或 Mihomo。</span>}
+                      {view.capabilities.takeover && !view.isAdmin && <span className="core-inline-hint">需要管理员权限。</span>}
                     </div>
                   </>
                 )}

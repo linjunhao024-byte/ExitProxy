@@ -1,6 +1,6 @@
 # GateDock Architecture
 
-> Applies to v0.13.4. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, Xray, or Wintun / WireGuard.
+> Applies to v0.13.5. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, Xray, or Wintun / WireGuard.
 
 ## 1. Product shape
 
@@ -54,7 +54,7 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 ## 3. Frontend structure
 
 - `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry, first-run onboarding trigger (`gatedock-onboarding-v1`).
-- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.13.4` version chip.
+- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.13.5` version chip.
 - `src/components/OnboardingWizard.tsx`: one-time first-run wizard (main mode / standalone mode / local-first safety notes); skipped in browser preview.
 - Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs, controller, `RuntimeSourcesCard`), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
 - Pure logic modules: `node-groups.ts`, `node-filter.ts`, `node-prefs.ts`, `connections.ts`, `guard.ts`, `history-insights.ts`, `theme-pref.ts`, `routing-*`.

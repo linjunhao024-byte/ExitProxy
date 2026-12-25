@@ -1083,7 +1083,7 @@ export default function NodeDetail({
                 特定网址响应测试
               </h3>
               <p>
-                通过节点对应的独立测速核心（Xray / sing-box）请求目标网址，支持 Hysteria2 / TUIC / AnyTLS，最多跟随 3 次重定向；当前超时 {batchTimeout} 秒、失败重试 {batchRetries} 次，批测并发 {batchConcurrency}，可在下方调整。
+                通过当前节点请求目标网址，最多跟随 3 次重定向。超时 {batchTimeout} 秒，失败重试 {batchRetries} 次，并发 {batchConcurrency}。
               </p>
             </div>
           </div>

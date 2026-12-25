@@ -470,7 +470,7 @@ export default function HistoryPanel({ onClose, onToast }: HistoryPanelProps) {
                     </span>
                   </div>
                   <p>
-                    开启后后台约每 {settings.sampleIntervalSecs} 秒记录核心可用性与上下行速率，节点测速结果在测速时写入；仅保存在本机 SQLite，不上传。
+                    每 {settings.sampleIntervalSecs} 秒采样一次，保存在本机 SQLite。
                   </p>
                 </div>
               </div>
@@ -552,7 +552,7 @@ export default function HistoryPanel({ onClose, onToast }: HistoryPanelProps) {
             <div className="inline-note history-note">
               <Info size={15} aria-hidden="true" />
               <span>
-                当前为内存模式：首页只在界面内保留最近 60 次测速与 5 分钟流量曲线。开启后会写入本地 SQLite，随时可关闭或清空。
+                开启后写入本地 SQLite，可随时关闭或清空。
               </span>
             </div>
           )}
@@ -560,7 +560,7 @@ export default function HistoryPanel({ onClose, onToast }: HistoryPanelProps) {
             <div className="inline-note history-note">
               <Info size={15} aria-hidden="true" />
               <span>
-                已开启本地记录：保持应用运行即可积累数据；核心可用性与流量约每 {settings.sampleIntervalSecs} 秒采样一次，节点延迟在每次测速后写入。
+                保持应用运行即可积累数据。
               </span>
             </div>
           )}

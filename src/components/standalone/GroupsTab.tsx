@@ -39,17 +39,17 @@ export default function GroupsTab({ c }: { c: StandaloneController }) {
                 {!view.capabilities.groups && (
                   <div className="inline-note is-warn">
                     <AlertTriangle size={16} aria-hidden="true" />
-                    <span>实时策略组依赖支持策略组的独立内核；当前内核为 {coreDisplayLabel(view.core)}，请切换到 sing-box（select / url-test）或 Mihomo（全部类型）。</span>
+                    <span>{coreDisplayLabel(view.core)} 不支持实时策略组，请切换至 sing-box 或 Mihomo。</span>
                   </div>
                 )}
                 {view.core === "sing-box" && (
                   <div className="inline-note">
                     <ShieldCheck size={16} aria-hidden="true" />
-                    <span>sing-box 支持 select / url-test 策略组与实时切换；fallback 与 load-balance 仅在 Mihomo 中生效。</span>
+                    <span>sing-box 支持 select / url-test；fallback 与 load-balance 需要 Mihomo。</span>
                   </div>
                 )}
                 {!view.runtime.running && (
-                  <p className="core-empty">内核未运行。请先在“概览”启动内核（推荐 Mihomo 内核），再回到这里刷新策略组状态。</p>
+                  <p className="core-empty">内核未运行，请先在“概览”启动内核。</p>
                 )}
                 {view.runtime.running && clashStatus?.available && (
                   <ul className="core-list">
@@ -135,12 +135,12 @@ export default function GroupsTab({ c }: { c: StandaloneController }) {
                   </ul>
                 )}
                 {view.runtime.running && (!clashStatus || !clashStatus.available) && (
-                  <p className="core-empty">{clashBusy ? "正在读取 Clash API 状态…" : (clashStatus?.message || "尚未读取 Clash API 状态，点击“刷新状态”获取实时策略组。")}</p>
+                  <p className="core-empty">{clashBusy ? "正在读取…" : (clashStatus?.message || "点击“刷新状态”读取策略组。")}</p>
                 )}
                 {clashStatus?.available && (
                   <p className="core-config-line">
                     <Activity size={14} aria-hidden="true" />
-                    <span>运行模式：{clashStatus.mode || view.mode || "rule"} · 策略组 {clashStatus.groups.length} 个；下拉切换成员会通过 Clash API 实时生效，无需重启内核。</span>
+                    <span>模式：{clashStatus.mode || view.mode || "rule"} · 策略组 {clashStatus.groups.length} 个</span>
                   </p>
                 )}
               </section>
@@ -150,7 +150,7 @@ export default function GroupsTab({ c }: { c: StandaloneController }) {
                   <strong>Clash 配置导入 / 导出</strong>
                   <span>兼容 Clash Verge Rev / Meta 配置格式</span>
                 </div>
-                <p className="core-empty">导入会解析 Clash YAML 中的 proxies、proxy-groups、rule-providers、rules 与 DNS 偏好；不支持的协议会跳过并给出提示。导出会生成当前独立配置对应的 Clash YAML（profile-clash.yaml）。</p>
+                <p className="core-empty">支持 Clash YAML 的 proxies、proxy-groups、rule-providers、rules 与 DNS。</p>
                 <div className="core-actions">
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => void importClashProfile(false)} disabled={Boolean(busy)}>
                     <Download size={14} aria-hidden="true" />
@@ -176,7 +176,7 @@ export default function GroupsTab({ c }: { c: StandaloneController }) {
               <section className="core-card">
                 <div className="route-list-head">
                   <strong>策略组管理</strong>
-                  <span>{view.proxyGroups.length} 个策略组 · 规则可指定目标策略组（sing-box：select / url-test；Mihomo：全部）</span>
+                  <span>{view.proxyGroups.length} 个策略组</span>
                   <div className="core-inline-actions">
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => setGroupForm(freshGroup())} disabled={Boolean(busy)}>
                       <Plus size={14} aria-hidden="true" />
@@ -257,7 +257,7 @@ export default function GroupsTab({ c }: { c: StandaloneController }) {
                 )}
 
                 {view.proxyGroups.length === 0 ? (
-                  <p className="core-empty">还没有策略组。Mihomo 会自动生成包含全部节点与 DIRECT 的默认 PROXY 策略组；也可以点击“添加策略组”自定义 select / url-test / fallback / load-balance。</p>
+                  <p className="core-empty">还没有策略组。Mihomo 会自动生成默认 PROXY 组，也可以手动添加。</p>
                 ) : (
                   <ul className="core-list">
                     {view.proxyGroups.map((group) => (

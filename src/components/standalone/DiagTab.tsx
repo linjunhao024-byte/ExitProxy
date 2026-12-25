@@ -95,11 +95,11 @@ export default function DiagTab({ c }: { c: StandaloneController }) {
                 {view.profile === "takeover" && (
                   <div className="inline-note is-warn">
                     <AlertTriangle size={16} aria-hidden="true" />
-                    <span>正式接管模式中禁止恢复配置备份，请先回滚到隔离模式。</span>
+                    <span>接管模式下禁止恢复配置备份，请先回滚到隔离模式。</span>
                   </div>
                 )}
                 {backups.length === 0 ? (
-                  <p className="core-empty">还没有可用备份。每次保存独立配置时系统会自动生成 store.json.bak-webui-时间戳 备份；可点击“刷新备份”。</p>
+                  <p className="core-empty">还没有备份。保存配置时会自动生成备份。</p>
                 ) : (
                   <ul className="core-list">
                     {backups.map((entry) => (
@@ -128,7 +128,7 @@ export default function DiagTab({ c }: { c: StandaloneController }) {
               <section className="core-card">
                 <div className="route-list-head">
                   <strong>配置与数据目录</strong>
-                  <span>{view.profile === "takeover" ? "正式接管" : "隔离模式"}</span>
+                  <span>{view.profile === "takeover" ? "接管中" : "隔离模式"}</span>
                 </div>
                 <div className="core-path-list">
                   <div><span>独立配置</span><code>{view.storePath}</code></div>
