@@ -18,7 +18,7 @@ export default function StandalonePanel(props: StandalonePanelProps) {
       <div className="modal-panel modal-xl core-panel" role="dialog" aria-modal="true" aria-label="独立内核管理">
         <div className="modal-head">
           <div className="modal-title-wrap">
-            <p className="eyebrow">Standalone Core · 长期路线</p>
+            <p className="eyebrow">sing-box · Mihomo · Xray</p>
             <h2 className="modal-title">
               <Cpu size={22} aria-hidden="true" />
               独立内核
@@ -28,7 +28,6 @@ export default function StandalonePanel(props: StandalonePanelProps) {
                 </span>
               )}
             </h2>
-            <p className="modal-sub">融合 v2rayN 与 Clash Verge Rev 的强项：sing-box 与 Mihomo（Clash Meta）双主力内核、Xray 适配器；支持 Hysteria2 / TUIC / AnyTLS、策略组、规则提供者、完整 Clash YAML 订阅、实时连接/流量/日志与自动更新调度，v2rayN 仍作为只读导入来源与过渡兼容。</p>
           </div>
           <div className="core-head-actions">
             {busy && (
@@ -90,14 +89,13 @@ export default function StandalonePanel(props: StandalonePanelProps) {
           {view && !initialized && (
             <section className="core-card">
               <div className="route-list-head">
-                <strong>初始化独立配置</strong>
-                <span>只读 v2rayN 数据，不修改其数据库</span>
+                <strong>从 v2rayN 导入</strong>
+                <span>只读，不修改 v2rayN 数据</span>
               </div>
               <div className="inline-note">
                 <ShieldCheck size={16} aria-hidden="true" />
                 <span>
-                  将从 v2rayN 只读导入节点、路由规则、DNS/TUN 偏好与带地址的订阅；核心二进制（sing-box / Xray / Mihomo）、geo 数据与全部 <code>.srs</code> 规则集会复制到
-                  独立目录 <code>{view.dataDir}</code>，之后卸载 v2rayN 也能独立运行。Mihomo 内核额外支持 Clash YAML 订阅、策略组与规则提供者。默认使用隔离端口 20808 / 20814，TUN 与系统代理保持关闭，不影响现有连接。
+                  导入节点、路由与订阅，内核和规则集复制到 <code>{view.dataDir}</code>。默认端口 20808 / 20814，不修改系统代理。
                 </span>
               </div>
               <form
@@ -115,7 +113,7 @@ export default function StandalonePanel(props: StandalonePanelProps) {
                   </button>
                   <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(busy)}>
                     {busy ? <Loader2 size={14} className="btn-spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
-                    只读导入
+                    导入
                   </button>
                 </div>
               </form>

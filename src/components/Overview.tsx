@@ -134,7 +134,7 @@ export default function Overview({
           </div>
         )}
 
-        <p className="hero-note">只读读取 v2rayN 配置，不会修改你的代理设置</p>
+        <p className="hero-note">仅读取 v2rayN 配置</p>
       </article>
 
       <button

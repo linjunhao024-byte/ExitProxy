@@ -47,9 +47,6 @@ try {
   await shot("screenshot-standalone.png", "/?preview=1&theme=dark", async (page) => {
     await page.locator(".mode-badge").click();
     await page.waitForSelector(".core-tabs");
-    await page.getByRole("tab", { name: /设置与内核/ }).click();
-    await page.waitForTimeout(300);
-    await page.getByText("独立内核来源与版本管理").first().scrollIntoViewIfNeeded();
   });
   await shot("screenshot-onboarding.png", "/?preview=1&theme=dark&onboarding=1", async (page) => {
     await page.waitForSelector("#onboarding-title");

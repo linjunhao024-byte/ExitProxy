@@ -1,8 +1,8 @@
 [package]
 name = "gatedock"
-version = "0.13.4"
+version = "0.13.5"
 edition = "2021"
-description = "GateDock desktop console for local proxy runtimes and v2rayN-compatible profiles"
+description = "GateDock desktop proxy client for v2rayN data and sing-box / Mihomo / Xray"
 license = "GPL-3.0-only"
 
 [build-dependencies]

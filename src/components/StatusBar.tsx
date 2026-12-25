@@ -175,7 +175,7 @@ export default function StatusBar({
           <div className="brand-copy">
             <div className="brand-line">
               <h1>GateDock</h1>
-              <span className="version-chip">v0.13.4</span>
+              <span className="version-chip">v0.13.5</span>
               {isPreview && (
                 <span className="preview-chip" title="当前为浏览器样例数据预览，不会连接真实 v2rayN">
                   样例预览
@@ -194,7 +194,7 @@ export default function StatusBar({
                 onClick={onOpenStandalone}
                 title={
                   standaloneMode === "takeover"
-                    ? "当前由独立内核正式接管；点击打开独立内核面板管理或回滚"
+                    ? "独立内核正在接管；点击管理或回滚"
                     : "当前为主模式 v2rayN；点击打开独立内核面板切换模式"
                 }
                 aria-label={

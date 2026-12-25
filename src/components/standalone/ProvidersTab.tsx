@@ -93,7 +93,7 @@ export default function ProvidersTab({ c }: { c: StandaloneController }) {
               )}
 
               {view.ruleProviders.length === 0 ? (
-                <p className="core-empty">还没有规则提供者。可以添加远程规则集（如 Clash Verge Rev 的 rule-providers），或指向本地 yaml / mrs / text 文件。</p>
+                <p className="core-empty">还没有规则提供者。可添加远程规则集，或指定本地 yaml / mrs / text 文件。</p>
               ) : (
                 <ul className="core-list">
                   {view.ruleProviders.map((provider) => (

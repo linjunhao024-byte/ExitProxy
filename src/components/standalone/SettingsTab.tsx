@@ -20,7 +20,7 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
               {view.profile === "takeover" && (
                 <div className="inline-note is-warn">
                   <AlertTriangle size={16} aria-hidden="true" />
-                  <span>正式接管模式下端口 / 内核 / TUN 已锁定。请先回到“概览”回滚到隔离模式后再修改设置。</span>
+                  <span>接管模式下设置已锁定，请先回滚到隔离模式。</span>
                 </div>
               )}
               <fieldset className="core-fieldset" disabled={view.profile === "takeover" || Boolean(busy)}>
@@ -33,7 +33,7 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
                     <label className="route-field">
                       <span>内核</span>
                       <select className="route-input" value={settings.core} onChange={(e) => setSettings({ ...settings, core: e.target.value })}>
-                        <option value="sing-box">sing-box（主内核，支持 TUN 与正式接管）</option>
+                        <option value="sing-box">sing-box（支持 TUN 与接管）</option>
                         <option value="xray">Xray（第二适配器，仅本地/系统代理）</option>
                         <option value="mihomo">Mihomo / Clash Meta（融合内核：策略组 / 规则提供者 / Clash API）</option>
                       </select>
@@ -98,7 +98,7 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
                 <section className="core-card">
                   <div className="route-list-head">
                     <strong>TUN（sing-box / Mihomo）</strong>
-                    <span>默认关闭，避免与 v2rayN 的 singbox_tun 冲突；sing-box / Mihomo 支持 TUN 与正式接管，TUN 需要管理员权限</span>
+                    <span>默认关闭，需要管理员权限</span>
                   </div>
                   <div className="core-check-row">
                     <label className="route-field-check">
@@ -139,14 +139,14 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
                   {settings.core === "xray" && settings.tun.enabled && (
                     <div className="inline-note is-warn">
                       <AlertTriangle size={16} aria-hidden="true" />
-                      <span>Xray 适配器暂不支持 TUN：保存后校验会给出提示，启动内核会失败。需要 TUN 请切换到 sing-box 或 Mihomo。</span>
+                      <span>Xray 不支持 TUN，请切换至 sing-box 或 Mihomo。</span>
                     </div>
                   )}
                   {settings.tun.enabled && !view.isAdmin && settings.core !== "xray" && (
                     <div className="inline-note is-warn">
                       <AlertTriangle size={16} aria-hidden="true" />
                       <div className="core-note-line">
-                        当前不是管理员权限，保存后启动内核会被预检拦截。TUN 启动后会自动创建虚拟网卡并接管路由。
+                        需要管理员权限才能启动 TUN。
                         <button type="button" className="btn btn-secondary btn-xs" onClick={() => void restartElevated()}>
                           <ShieldCheck size={13} aria-hidden="true" />
                           以管理员身份重启
@@ -154,16 +154,10 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
                       </div>
                     </div>
                   )}
-                  {settings.core === "mihomo" && settings.tun.enabled && (
-                    <div className="inline-note">
-                      <ShieldCheck size={16} aria-hidden="true" />
-                      <span>Mihomo 会生成 TUN 段并支持正式接管（10808 / 系统代理回滚链）；启动前请确保程序以管理员身份运行。</span>
-                    </div>
-                  )}
-                </section>
+                                  </section>
               </fieldset>
               <div className="core-settings-foot">
-                <span className="foot-hint">{view.profile === "takeover" ? "请先回滚到隔离模式" : "保存后自动重新生成配置并校验；内核运行中时需重启内核生效"}</span>
+                <span className="foot-hint">{view.profile === "takeover" ? "请先回滚接管" : "保存后自动校验；运行中需重启内核生效"}</span>
                 <button type="submit" className="btn btn-primary btn-sm" disabled={view.profile === "takeover" || Boolean(busy)}>
                   {busy === "保存设置" ? <Loader2 size={14} className="btn-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}
                   保存设置

@@ -18,7 +18,7 @@ export default function RuntimeTab({ c }: { c: StandaloneController }) {
                     <strong>运行监控</strong>
                     <span>实时流量 / 连接 / 日志</span>
                   </div>
-                  <p className="core-empty">内核未运行。请先在“概览”启动内核；启动后这里会每 2 秒刷新 Clash API 流量、活动连接与内核日志尾部。</p>
+                  <p className="core-empty">内核未运行，请先在“概览”启动内核。</p>
                 </section>
               ) : (
                 <>
@@ -61,7 +61,7 @@ export default function RuntimeTab({ c }: { c: StandaloneController }) {
                     ) : !snapshot.available ? (
                       <p className="core-empty">{snapshot.message || "Clash API 暂不可用"}。可在设置中检查 Clash API 端口（非 0）并重启内核。</p>
                     ) : snapshot.connections.length === 0 ? (
-                      <p className="core-empty">当前没有活动连接。发起代理流量（或打开本页时刷新）后会在这里显示目标、命中规则、链路与流量。</p>
+                      <p className="core-empty">暂无活动连接。</p>
                     ) : (
                       <ul className="core-list">
                         {snapshot.connections.slice(0, 60).map((conn) => (
