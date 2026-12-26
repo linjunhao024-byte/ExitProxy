@@ -208,3 +208,131 @@
         assert!(!is_port_listening(port), "proxy port released after stop");
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn native_singbox_keeps_outbounds_and_reads_existing_ports() {
+        let raw = r#"{
+            "log": {"level": "info"},
+            "inbounds": [
+                {"type": "mixed", "tag": "my-mixed", "listen": "127.0.0.1", "listen_port": 23456}
+            ],
+            "outbounds": [
+                {"type": "vless", "tag": "my-vless", "server": "example.com", "server_port": 443, "uuid": "11111111-2222-3333-4444-555555555555"},
+                {"type": "direct", "tag": "direct"}
+            ],
+            "experimental": {"clash_api": {"external_controller": "127.0.0.1:23457"}}
+        }"#;
+        assert_eq!(detect_core(None, raw).unwrap(), "sing-box");
+        let prepared = prepare_native_config("sing-box", raw, SAFE_PROXY_PORT, SAFE_CLASH_PORT).unwrap();
+        assert_eq!(prepared.proxy_port, 23456);
+        assert_eq!(prepared.clash_port, 23457);
+        assert!(!prepared.tun);
+        assert!(prepared.warnings.is_empty(), "warnings: {:?}", prepared.warnings);
+        assert!(prepared.text.contains("my-vless"));
+        assert!(prepared.text.contains("\"listen_port\": 23456"));
+    }
+
+    #[test]
+    fn native_singbox_injects_loopback_ports_when_missing() {
+        let raw = r#"{
+            "outbounds": [
+                {"type": "vless", "tag": "my-vless", "server": "example.com", "server_port": 443, "uuid": "11111111-2222-3333-4444-555555555555"},
+                {"type": "direct", "tag": "direct"}
+            ]
+        }"#;
+        let prepared = prepare_native_config("sing-box", raw, SAFE_PROXY_PORT, SAFE_CLASH_PORT).unwrap();
+        assert_eq!(prepared.proxy_port, SAFE_PROXY_PORT);
+        assert_eq!(prepared.clash_port, SAFE_CLASH_PORT);
+        let doc: Value = serde_json::from_str(&prepared.text).unwrap();
+        assert!(doc["inbounds"].as_array().unwrap().iter().any(|i| i["type"] == "mixed" && i["listen_port"] == SAFE_PROXY_PORT));
+        assert_eq!(doc["experimental"]["clash_api"]["external_controller"], format!("127.0.0.1:{SAFE_CLASH_PORT}"));
+        assert_eq!(doc["outbounds"][0]["tag"], "my-vless");
+    }
+
+    #[test]
+    fn native_mihomo_preserves_yaml_and_injects_ports() {
+        let raw = r#"
+proxy-providers:
+  demo:
+    type: http
+    url: https://example.com/sub.yaml
+proxies:
+  - name: demo-ss
+    type: ss
+    server: example.com
+    port: 8388
+    cipher: aes-128-gcm
+    password: test
+rules:
+  - DOMAIN-SUFFIX,example.com,PROXY
+"#;
+        assert_eq!(detect_core(Some(Path::new("config.yaml")), raw).unwrap(), "mihomo");
+        let prepared = prepare_native_config("mihomo", raw, SAFE_PROXY_PORT, SAFE_CLASH_PORT).unwrap();
+        assert_eq!(prepared.proxy_port, SAFE_PROXY_PORT);
+        assert_eq!(prepared.clash_port, SAFE_CLASH_PORT);
+        let doc: Value = serde_yaml::from_str(&prepared.text).unwrap();
+        assert_eq!(doc["mixed-port"], SAFE_PROXY_PORT);
+        assert_eq!(doc["external-controller"], format!("127.0.0.1:{SAFE_CLASH_PORT}"));
+        assert!(doc["proxies"][0]["name"] == "demo-ss");
+        assert!(doc["proxy-providers"]["demo"]["url"] == "https://example.com/sub.yaml");
+    }
+
+    #[test]
+    fn native_xray_keeps_existing_http_inbound() {
+        let raw = r#"{
+            "inbounds": [
+                {"tag": "existing-http", "listen": "127.0.0.1", "port": 23458, "protocol": "http", "settings": {}}
+            ],
+            "outbounds": [
+                {"tag": "proxy", "protocol": "vless", "settings": {"vnext": [{"address": "example.com", "port": 443}]}}
+            ]
+        }"#;
+        assert_eq!(detect_core(None, raw).unwrap(), "xray");
+        let prepared = prepare_native_config("xray", raw, SAFE_PROXY_PORT, SAFE_CLASH_PORT).unwrap();
+        assert_eq!(prepared.proxy_port, 23458);
+        assert_eq!(prepared.clash_port, 0);
+        assert!(prepared.text.contains("existing-http"));
+        assert!(prepared.text.contains("\"port\": 23458"));
+    }
+
+    #[test]
+    fn native_config_bypasses_managed_generator() {
+        let dir = test_dir("native");
+        let raw = r#"{
+            "outbounds": [
+                {"type": "vless", "tag": "native-only-outbound", "server": "example.com", "server_port": 443, "uuid": "11111111-2222-3333-4444-555555555555"},
+                {"type": "direct", "tag": "direct"}
+            ]
+        }"#;
+        fs::create_dir_all(dir.join("native")).unwrap();
+        fs::write(dir.join("native").join("profile-1.json"), raw).unwrap();
+        let mut store = StandaloneStore::default();
+        store.config_source = "native".into();
+        store.active_native_profile_id = "profile-1".into();
+        store.core = "xray".into();
+        store.nodes.push(StandaloneNode { id: "managed-node".into(), remarks: "managed-only".into(), protocol: "vless".into(), address: "managed.example.com".into(), port: 443, ..Default::default() });
+        store.native_profiles.push(NativeProfile {
+            id: "profile-1".into(),
+            name: "demo".into(),
+            core: "sing-box".into(),
+            source_path: "C:\\demo.json".into(),
+            file_name: "native/profile-1.json".into(),
+            format: "json".into(),
+            imported_at: now_unix(),
+            proxy_port: SAFE_PROXY_PORT,
+            clash_port: SAFE_CLASH_PORT,
+            tun: false,
+            size_bytes: raw.len() as u64,
+            sha256: String::new(),
+        });
+        let (core, text, _warnings) = generate_config(&store, &dir).unwrap();
+        assert_eq!(core, "sing-box");
+        assert!(text.contains("native-only-outbound"));
+        assert!(!text.contains("managed-only"));
+        let effective = native_runtime_store(&dir, &store);
+        assert_eq!(effective.core, "sing-box");
+        assert_eq!(effective.inbound.proxy_port, SAFE_PROXY_PORT);
+        assert_eq!(effective.inbound.clash_port, SAFE_CLASH_PORT);
+        assert_eq!(store.core, "xray", "managed core must not be mutated");
+        let _ = fs::remove_dir_all(&dir);
+    }

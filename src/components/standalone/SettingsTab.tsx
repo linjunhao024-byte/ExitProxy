@@ -8,6 +8,17 @@ export default function SettingsTab({ c }: { c: StandaloneController }) {
   const settings = c.settings;
   if (!settings) return null;
   const { busy, setSettings, restartElevated, saveSettings } = c;
+  if (view.configSource === "native") {
+    return (
+      <>
+        <div className="inline-note">
+          <ShieldCheck size={16} aria-hidden="true" />
+          <span>当前使用原生配置，节点、端口与路由由配置文件决定。这里只保留内核实例管理。</span>
+        </div>
+        <RuntimeSourcesCard c={c} />
+      </>
+    );
+  }
   return (
     <>
             <form

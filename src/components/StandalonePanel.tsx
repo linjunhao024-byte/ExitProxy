@@ -1,6 +1,7 @@
 import { AlertTriangle, Cpu, Download, FolderOpen, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useStandaloneController, type StandalonePanelProps } from "./standalone/useStandaloneController";
 import OverviewTab from "./standalone/OverviewTab";
+import NativeTab from "./standalone/NativeTab";
 import NodesTab from "./standalone/NodesTab";
 import GroupsTab from "./standalone/GroupsTab";
 import ProvidersTab from "./standalone/ProvidersTab";
@@ -12,7 +13,7 @@ import DiagTab from "./standalone/DiagTab";
 export default function StandalonePanel(props: StandalonePanelProps) {
   const c = useStandaloneController(props);
   const onClose = props.onClose;
-  const { view, tab, setTab, busy, error, initialized, headers, importPath, setImportPath, reload, checkConfig, importFromV2rayn, chooseImportFolder } = c;
+  const { view, tab, setTab, busy, error, initialized, headers, importPath, setImportPath, reload, checkConfig, importFromV2rayn, importNativeConfigFile, chooseImportFolder } = c;
   return (
     <div className="modal-overlay" role="presentation">
       <div className="modal-panel modal-xl core-panel" role="dialog" aria-modal="true" aria-label="独立内核管理">
@@ -87,48 +88,57 @@ export default function StandalonePanel(props: StandalonePanelProps) {
           )}
 
           {view && !initialized && (
-            <section className="core-card">
-              <div className="route-list-head">
-                <strong>从 v2rayN 导入</strong>
-                <span>只读，不修改 v2rayN 数据</span>
-              </div>
-              <div className="inline-note">
-                <ShieldCheck size={16} aria-hidden="true" />
-                <span>
-                  导入节点、路由与订阅，内核和规则集复制到 <code>{view.dataDir}</code>。默认端口 20808 / 20814，不修改系统代理。
-                </span>
-              </div>
-              <form
-                className="route-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void importFromV2rayn();
-                }}
-              >
-                <div className="route-form-row">
-                  <input className="route-input" value={importPath} onChange={(e) => setImportPath(e.target.value)} placeholder="v2rayN 安装目录，例如 C:\Apps\v2rayN-7.25.6" aria-label="v2rayN 安装目录" />
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void chooseImportFolder()}>
-                    <FolderOpen size={15} aria-hidden="true" />
-                    选择目录
-                  </button>
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(busy)}>
-                    {busy ? <Loader2 size={14} className="btn-spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
-                    导入
+            <>
+              <section className="core-card">
+                <div className="route-list-head">
+                  <strong>导入原生配置</strong>
+                  <span>sing-box / Xray / Mihomo</span>
+                </div>
+                <p className="core-inline-hint">直接使用现有配置文件，自动识别内核，只补齐本地代理入站。</p>
+                <div className="core-actions">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void importNativeConfigFile()} disabled={Boolean(busy)}>
+                    {busy === "导入原生配置" ? <Loader2 size={14} className="btn-spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
+                    选择配置文件
                   </button>
                 </div>
-              </form>
-              {view.warnings.length > 0 && (
-                <ul className="core-warning-list">
-                  {view.warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
+              </section>
+              <section className="core-card">
+                <div className="route-list-head">
+                  <strong>从 v2rayN 导入</strong>
+                  <span>读取节点、路由与订阅</span>
+                </div>
+                <form
+                  className="route-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void importFromV2rayn();
+                  }}
+                >
+                  <div className="route-form-row">
+                    <input className="route-input" value={importPath} onChange={(e) => setImportPath(e.target.value)} placeholder="v2rayN 安装目录" aria-label="v2rayN 安装目录" />
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void chooseImportFolder()}>
+                      <FolderOpen size={15} aria-hidden="true" />
+                      选择目录
+                    </button>
+                    <button type="submit" className="btn btn-secondary btn-sm" disabled={Boolean(busy)}>
+                      导入
+                    </button>
+                  </div>
+                </form>
+                {view.warnings.length > 0 && (
+                  <ul className="core-warning-list">
+                    {view.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
           )}
 
 
           {view && initialized && tab === "overview" && <OverviewTab c={c} />}
+          {view && initialized && tab === "native" && <NativeTab c={c} />}
           {view && initialized && tab === "nodes" && <NodesTab c={c} />}
           {view && initialized && tab === "groups" && <GroupsTab c={c} />}
           {view && initialized && tab === "providers" && <ProvidersTab c={c} />}

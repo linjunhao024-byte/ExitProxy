@@ -6,6 +6,8 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
   const view = c.view;
   if (!view) return null;
   const { busy, checkResult, importResult, restartElevated, syncAssets, checkConfig, startCore, stopCore, restartCore, openDataDir, startTakeover, rollbackTakeover } = c;
+  const nativeActive = view.configSource === "native";
+  const activeNative = nativeActive ? view.nativeProfiles.find((p) => p.id === view.activeNativeProfileId) : undefined;
   return (
     <>
             <>
@@ -72,7 +74,7 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                 <div className="core-hero-tags">
                   <span className="mini-tag">{coreDisplayLabel(view.core)}</span>
                   <span className={`mini-tag ${view.profile === "takeover" ? "core-tag-warn" : "mini-tag-quiet"}`}>
-                    {view.profile === "takeover" ? "接管中" : "隔离模式"}
+                    {nativeActive ? "原生配置" : view.profile === "takeover" ? "接管中" : "隔离模式"}
                   </span>
                   <span className={`mini-tag ${view.configOk ? "core-tag-ok" : view.configOk === false ? "core-tag-bad" : "mini-tag-quiet"}`}>
                     {view.configOk === true ? "配置有效" : view.configOk === false ? "配置有误" : "未校验"}
@@ -98,22 +100,47 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                   <em>{view.runtime.tunActive ? "已接管" : "未启用"}</em>
                 </div>
                 <div className="core-stat">
-                  <span>节点 / 规则 / 策略组</span>
-                  <strong>{view.nodes.length} / {view.rules.length} / {view.proxyGroups.length}</strong>
-                  <em>最终出站：{outboundLabel(view.finalOutbound)}</em>
+                  {nativeActive ? (
+                    <>
+                      <span>配置来源</span>
+                      <strong>原生配置</strong>
+                      <em>{activeNative?.name || "未选择"}</em>
+                    </>
+                  ) : (
+                    <>
+                      <span>节点 / 规则 / 策略组</span>
+                      <strong>{view.nodes.length} / {view.rules.length} / {view.proxyGroups.length}</strong>
+                      <em>最终出站：{outboundLabel(view.finalOutbound)}</em>
+                    </>
+                  )}
                 </div>
               </div>
 
               <section className="core-card">
                 <div className="route-list-head">
-                  <strong>当前节点与核心</strong>
+                  <strong>{nativeActive ? "当前原生配置" : "当前节点与核心"}</strong>
                   <span>{view.coreVersion || "版本未知"}</span>
                 </div>
-                <div className="core-kv">
-                  <span>活动节点</span>
-                  <strong>{view.activeNodeName || "未选择"}</strong>
-                  <code>{view.activeNodeEndpoint || "—"}</code>
-                </div>
+                {nativeActive && activeNative ? (
+                  <>
+                    <div className="core-kv">
+                      <span>配置文件</span>
+                      <strong>{activeNative.name}</strong>
+                      <code>{coreDisplayLabel(activeNative.core)} · {activeNative.format.toUpperCase()}</code>
+                    </div>
+                    <div className="core-kv">
+                      <span>来源与校验</span>
+                      <strong title={activeNative.sourcePath}>{activeNative.sourcePath || "—"}</strong>
+                      <code>{activeNative.sha256.slice(0, 12)}</code>
+                    </div>
+                  </>
+                ) : (
+                  <div className="core-kv">
+                    <span>活动节点</span>
+                    <strong>{view.activeNodeName || "未选择"}</strong>
+                    <code>{view.activeNodeEndpoint || "—"}</code>
+                  </div>
+                )}
                 <div className="core-assets">
                   <span className={`mini-tag ${view.assets.singBox ? "core-tag-ok" : "core-tag-bad"}`}>sing-box {view.assets.singBox ? "✓" : "缺失"}</span>
                   <span className={`mini-tag ${view.assets.xray ? "core-tag-ok" : "mini-tag-quiet"}`}>Xray {view.assets.xray ? "✓" : "缺失"}</span>
@@ -151,10 +178,12 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                     <ShieldCheck size={14} aria-hidden="true" />
                     校验配置
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void syncAssets()} disabled={Boolean(busy) || view.runtime.running} title={view.runtime.running ? "请先停止内核再同步核心" : "重新复制核心与规则集"}>
-                    <Download size={14} aria-hidden="true" />
-                    同步核心 / 规则集
-                  </button>
+                  {!nativeActive && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void syncAssets()} disabled={Boolean(busy) || view.runtime.running} title={view.runtime.running ? "请先停止内核再同步核心" : "重新复制核心与规则集"}>
+                      <Download size={14} aria-hidden="true" />
+                      同步核心 / 规则集
+                    </button>
+                  )}
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openDataDir()}>
                     <FolderOpen size={14} aria-hidden="true" />
                     打开数据目录
@@ -173,7 +202,12 @@ export default function OverviewTab({ c }: { c: StandaloneController }) {
                   <strong>接管</strong>
                   <span>10808 / 10814 · TUN · 系统代理</span>
                 </div>
-                {view.profile === "takeover" ? (
+                {nativeActive ? (
+                  <div className="inline-note">
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    <span>原生配置模式使用配置内的本地端口，不执行界面接管。需要接管时切回托管配置。</span>
+                  </div>
+                ) : view.profile === "takeover" ? (
                   <>
                     <div className="inline-note is-warn">
                       <AlertTriangle size={16} aria-hidden="true" />

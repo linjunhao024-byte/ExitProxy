@@ -654,6 +654,9 @@ function makeStandaloneView(): StandaloneView {
       },
     ],
     ruleProviders: [],
+    nativeProfiles: [],
+    configSource: "managed",
+    activeNativeProfileId: "",
     rules: [
       {
         id: "srule-1",

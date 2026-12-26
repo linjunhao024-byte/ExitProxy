@@ -18,6 +18,7 @@ use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
+mod app_update;
 mod standalone;
 mod platform;
 
@@ -3116,6 +3117,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            app_update::app_update_check,
+            app_update::app_update_install,
             show_initial_window,
             get_v2rayn_path,
             set_v2rayn_path,
@@ -3158,6 +3161,10 @@ fn main() {
             switch_active_node,
             standalone::standalone_get_view,
             standalone::standalone_import_v2rayn,
+              standalone::standalone_import_native_profile,
+              standalone::standalone_activate_native_profile,
+              standalone::standalone_use_managed_config,
+              standalone::standalone_delete_native_profile,
             standalone::standalone_sync_assets,
             standalone::standalone_check_config,
             standalone::standalone_start_core,

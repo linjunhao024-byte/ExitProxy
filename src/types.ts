@@ -704,6 +704,35 @@ export interface StandaloneAssets {
   rulesets: number;
 }
 
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  available: boolean;
+  releaseUrl: string;
+  assetName: string;
+  installUrl: string;
+  sha256: string;
+  publishedAt: string;
+  notes: string;
+  kind: string;
+  checkedAt: number;
+}
+
+export interface StandaloneNativeProfile {
+  id: string;
+  name: string;
+  core: string;
+  sourcePath: string;
+  fileName: string;
+  format: string;
+  importedAt: number;
+  proxyPort: number;
+  clashPort: number;
+  tun: boolean;
+  sizeBytes: number;
+  sha256: string;
+}
+
 export interface StandaloneView {
   initialized: boolean;
   storePath: string;
@@ -726,6 +755,9 @@ export interface StandaloneView {
   subscriptions: StandaloneSubscription[];
   proxyGroups: StandaloneProxyGroup[];
   ruleProviders: StandaloneRuleProvider[];
+  nativeProfiles: StandaloneNativeProfile[];
+  configSource: string;
+  activeNativeProfileId: string;
   rules: StandaloneRule[];
   routingRuleCount: number;
   finalOutbound: string;

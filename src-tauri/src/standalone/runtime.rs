@@ -92,6 +92,8 @@ pub(super) fn start_core_internal(root: &Path, store: &StandaloneStore) -> Resul
 }
 
 pub(super) fn start_core_internal_with_admin(root: &Path, store: &StandaloneStore, admin_override: Option<bool>) -> Result<(), String> {
+    let effective = super::native::native_runtime_store(root, store);
+    let store = &effective;
     let core = normalize_core(&store.core);
     if core == "xray" && store.tun.enabled {
         return Err("Xray 适配不支持 TUN；请切换到 sing-box / Mihomo 内核或关闭 TUN".to_string());
@@ -257,6 +259,9 @@ pub struct StandaloneView {
     pub inbound: InboundSettings,
     pub proxy_groups: Vec<StandaloneProxyGroup>,
     pub rule_providers: Vec<StandaloneRuleProvider>,
+    pub native_profiles: Vec<NativeProfile>,
+    pub config_source: String,
+    pub active_native_profile_id: String,
     pub system_proxy: bool,
     pub proxy_port: u16,
     pub clash_port: u16,
@@ -375,8 +380,9 @@ pub(super) fn core_version(exe: &Path) -> String {
 
 pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: Option<String>) -> Result<StandaloneView, String> {
     let store_opt = read_store_from(root);
-    let store = store_opt.clone().unwrap_or_default();
     let initialized = store_opt.is_some();
+    let raw_store = store_opt.unwrap_or_default();
+    let store = super::native::native_runtime_store(root, &raw_store);
     let core = normalize_core(&store.core);
     let exe = core_exe(root, core);
     let core_installed = exe.is_file();
@@ -438,7 +444,7 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
         message: if note.is_empty() {
             if running { "独立内核正在运行".to_string() }
             else if initialized { "尚未启动独立内核".to_string() }
-            else { "尚未导入 v2rayN 配置".to_string() }
+            else { "尚未导入配置".to_string() }
         } else { note },
     };
     let active_node = store.nodes.iter().find(|n| n.id == store.active_node_id).or_else(|| store.nodes.first());
@@ -481,6 +487,11 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
     } else if config_path_hint.as_deref().map(|p| !p.trim().is_empty()).unwrap_or(false) && !root.exists() {
         warnings.push("独立数据目录尚未创建，首次导入会自动复制核心与规则集".to_string());
     }
+    let native_active = store.config_source == "native" && store.native_profiles.iter().any(|p| p.id == store.active_native_profile_id);
+    let mut capabilities = core_capabilities(core);
+    if native_active {
+        capabilities.takeover = false;
+    }
     Ok(StandaloneView {
         initialized,
         store_path: store_path(root).to_string_lossy().to_string(),
@@ -491,7 +502,7 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
         core: core.to_string(),
         mode: if matches!(store.mode.as_str(), "rule" | "global" | "direct") { store.mode.clone() } else { "rule".to_string() },
         is_admin: is_user_admin(),
-        capabilities: core_capabilities(core),
+        capabilities,
         profile: store.profile.clone(),
         core_installed,
         core_path: exe.to_string_lossy().to_string(),
@@ -510,6 +521,9 @@ pub(super) fn build_view(app: &tauri::AppHandle, root: &Path, config_path_hint: 
         inbound: store.inbound.clone(),
         proxy_groups: effective_proxy_groups(&store),
         rule_providers: store.rule_providers.clone(),
+        native_profiles: store.native_profiles.clone(),
+        config_source: store.config_source.clone(),
+        active_native_profile_id: store.active_native_profile_id.clone(),
         system_proxy: store.system_proxy,
         proxy_port,
         clash_port,

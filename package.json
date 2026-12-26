@@ -1,7 +1,7 @@
 {
   "name": "gatedock",
   "private": true,
-  "version": "0.13.5",
+  "version": "0.14.0",
   "description": "GateDock - Windows 代理桌面客户端，支持 v2rayN 数据与 sing-box / Mihomo / Xray",
   "license": "GPL-3.0-only",
   "type": "module",
@@ -15,8 +15,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.0.0",
-    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "lucide-react": "^0.300.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"

@@ -39,6 +39,9 @@ try {
     Pop-Location
   }
 
+  npx tauri build --bundles nsis --features tauri/custom-protocol -- --locked
+  if ($LASTEXITCODE -ne 0) { throw "tauri nsis bundle failed with exit code $LASTEXITCODE" }
+
   $targetDir = if (-not [string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) {
     $env:CARGO_TARGET_DIR
   } else {
@@ -50,12 +53,33 @@ try {
   if (-not (Test-Path -LiteralPath $outPath)) { New-Item -ItemType Directory -Path $outPath -Force | Out-Null }
   $artifact = Join-Path $outPath "GateDock-v$version-windows-x64.exe"
   Copy-Item -LiteralPath $exe -Destination $artifact -Force
+  $nsisDir = Join-Path $targetDir "release\bundle\nsis"
+  $setupSource = Get-ChildItem -LiteralPath $nsisDir -Filter "*-setup.exe" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+  if (-not $setupSource) { throw "Missing NSIS installer under: $nsisDir" }
+  $installer = Join-Path $outPath "GateDock-v$version-windows-x64-setup.exe"
+  Copy-Item -LiteralPath $setupSource.FullName -Destination $installer -Force
 
-  if ($Sign) {
-    $thumbprint = $env:GATEDOCK_SIGN_CERT_THUMBPRINT
+  $signtool = $null
+  $thumbprint = $env:GATEDOCK_SIGN_CERT_THUMBPRINT
+  function Invoke-GateDockSign([string]$targetFile) {
     if ([string]::IsNullOrWhiteSpace($thumbprint)) {
       throw "Sign requested but GATEDOCK_SIGN_CERT_THUMBPRINT is not set"
     }
+    $timestamp = if ([string]::IsNullOrWhiteSpace($env:GATEDOCK_SIGN_TIMESTAMP_URL)) {
+      "http://timestamp.digicert.com"
+    } else {
+      $env:GATEDOCK_SIGN_TIMESTAMP_URL
+    }
+    & $script:signtool sign /sha1 $thumbprint /fd sha256 /tr $timestamp /td sha256 "$targetFile"
+    if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
+    $check = Get-AuthenticodeSignature -LiteralPath $targetFile
+    if ($check.Status -ne "Valid") { throw "Signature validation failed: $($check.Status)" }
+    Write-Output "Signature status: $($check.Status) ($(Split-Path -Leaf $targetFile))"
+  }
+
+  if ($Sign) {
     $signtool = $env:GATEDOCK_SIGNTOOL
     if ([string]::IsNullOrWhiteSpace($signtool)) {
       $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
@@ -72,18 +96,10 @@ try {
       }
     }
     if ([string]::IsNullOrWhiteSpace($signtool)) { throw "signtool.exe not found; install Windows SDK or set GATEDOCK_SIGNTOOL" }
-    $timestamp = if ([string]::IsNullOrWhiteSpace($env:GATEDOCK_SIGN_TIMESTAMP_URL)) {
-      "http://timestamp.digicert.com"
-    } else {
-      $env:GATEDOCK_SIGN_TIMESTAMP_URL
-    }
-    & $signtool sign /sha1 $thumbprint /fd sha256 /tr $timestamp /td sha256 "$artifact"
-    if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
-    $check = Get-AuthenticodeSignature -LiteralPath $artifact
-    if ($check.Status -ne "Valid") { throw "Signature validation failed: $($check.Status)" }
-    Write-Output "Signature status: $($check.Status)"
+    Invoke-GateDockSign $artifact
+    Invoke-GateDockSign $installer
   } else {
-    Write-Output "Signing skipped; artifact is unsigned."
+    Write-Output "Signing skipped; artifacts are unsigned."
   }
 
   $sbom = Join-Path $outPath "sbom.cdx.json"
@@ -97,9 +113,10 @@ try {
   if (-not (Test-Path -LiteralPath $fullZip -PathType Leaf)) { throw "Missing full package: $fullZip" }
 
   $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+  $installerHash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
   $fullHash = (Get-FileHash -LiteralPath $fullZip -Algorithm SHA256).Hash.ToLowerInvariant()
   $sums = Join-Path $outPath "SHA256SUMS.txt"
-  $sumsText = "$hash  $(Split-Path -Leaf $artifact)`n$fullHash  $(Split-Path -Leaf $fullZip)`n"
+  $sumsText = "$hash  $(Split-Path -Leaf $artifact)`n$installerHash  $(Split-Path -Leaf $installer)`n$fullHash  $(Split-Path -Leaf $fullZip)`n"
   [IO.File]::WriteAllText($sums, $sumsText, (New-Object Text.UTF8Encoding($false)))
 
   $result = [ordered]@{
@@ -107,6 +124,9 @@ try {
     artifact = $artifact
     bytes = (Get-Item -LiteralPath $artifact).Length
     sha256 = $hash
+    installer = $installer
+    installerBytes = (Get-Item -LiteralPath $installer).Length
+    installerSha256 = $installerHash
     fullPackage = $fullZip
     fullPackageBytes = (Get-Item -LiteralPath $fullZip).Length
     fullPackageSha256 = $fullHash

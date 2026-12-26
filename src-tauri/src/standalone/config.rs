@@ -1516,6 +1516,12 @@ pub(super) fn build_mihomo_config(store: &StandaloneStore, data_root: &Path) -> 
 
 pub(super) fn generate_config(store: &StandaloneStore, data_root: &Path) -> Result<(String, String, Vec<String>), String> {
     let core = normalize_core(&store.core);
+    if store.config_source == "native" {
+        let profile = super::native::effective_native_profile(data_root, store)
+            .ok_or_else(|| "当前原生配置不存在，请重新导入或切换到托管配置".to_string())?;
+        let prepared = super::native::prepare_active_native(data_root, store)?;
+        return Ok((normalize_core(&profile.core).to_string(), prepared.text, prepared.warnings));
+    }
     let (value, warnings) = match core {
         "xray" => build_xray_config(store, data_root)?,
         "mihomo" => build_mihomo_config(store, data_root)?,
