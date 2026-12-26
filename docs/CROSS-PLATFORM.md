@@ -57,7 +57,7 @@ Windows v0.13.0 已经验证了“精简包 + 完整包”的双产物模式，�
 
 | 平台 | 可能的完整包形态 | 随包内核 / TUN 组件 | 关键前置工作 |
 | --- | --- | --- | --- |
-| Windows（已实现） | `.zip`：`GateDock.exe` + `cores/sing-box/` + `wintun.dll` + `licenses/` + SBOM | 官方 sing-box 1.14.10 + Wintun 0.14.1（Prebuilt Binaries License） | 已完成；后续可评估安装器、代码签名与更新器 |
+| Windows（已实现） | NSIS 安装器（当前用户）、便携 exe、完整包 `.zip`（`GateDock.exe` + `cores/sing-box/` + `wintun.dll` + `licenses/` + SBOM） | 官方 sing-box 1.14.10 + Wintun 0.14.1（Prebuilt Binaries License） | 已完成安装器与应用自更新（v0.14.x）；可选 Authenticode 代码签名待证书 |
 | macOS | `.app`（可再封装 `.dmg`），`Contents/Resources/cores/sing-box/` 与 `Resources/licenses/`；`bundled_cores_root` 已有 `Resources/cores` 查找分支 | 对应 `darwin-amd64` / `darwin-arm64` 的官方 sing-box（TUN 走系统 `utun`，不打包 wintun）或 universal 组合 | Tauri macOS 打包、Apple Developer 签名与 notarization、Network Extension / helper 授权、`networksetup` 系统代理写入与回滚、真机 TUN 测试、`assetTemplate` 增加平台/架构字段 |
 | Android | APK/AAB（可选“内置内核”变体）；不使用桌面 exe 与 `cores/` 目录，而是随 APK 打包对应 ABI 的 `libbox` / Android 原生库 | sing-box `libbox` 或 Android 兼容核心；TUN 由 `VpnService` 提供 | 原生 VPNService 插件与前台通知、ABI 拆分/体积控制、Google Play VPN 政策与隐私声明、签名与商店/渠道分发；内核更新检查需改为查询可用的 Android 内核版本并在应用内安全替换或提示升级 APK |
 

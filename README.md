@@ -29,7 +29,7 @@ Windows 代理桌面客户端。支持读取 v2rayN 7.x 数据，也支持直接
 Windows 构建当前未签名，SmartScreen 可能提示“未知发布者”。可使用 `SHA256SUMS.txt` 校验文件，或运行：
 
 ```powershell
-pwsh -File scripts/verify-release.ps1 -Version <version>
+pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v<version>-windows-x64-setup.exe
 ```
 
 ## 快速开始
