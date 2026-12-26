@@ -63,6 +63,141 @@ pub fn spawn_update_scheduler(app: tauri::AppHandle) {
     });
 }
 
+// ── Native config commands ──────────────────────────────────────────────────
+
+fn ensure_stopped_and_managed(root: &Path, action: &str) -> Result<(), String> {
+    if runtime_slot().lock().map(|g| g.is_some()).unwrap_or(false) {
+        return Err(format!("独立内核正在运行，请先停止内核再{action}"));
+    }
+    let store = load_store_strict(root)?;
+    if store.profile == "takeover" {
+        return Err(format!("正式接管模式中请先回滚，再{action}"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn standalone_import_native_profile(app: tauri::AppHandle, path: String, core: Option<String>) -> Result<StandaloneView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = op_lock().lock().map_err(|_| "操作锁异常".to_string())?;
+        let root = standalone_root(&app)?;
+        ensure_stopped_and_managed(&root, "导入原生配置")?;
+        let source = PathBuf::from(path.trim());
+        if !source.is_file() {
+            return Err("配置文件不存在".to_string());
+        }
+        let meta = fs::metadata(&source).map_err(|e| format!("读取配置文件失败：{e}"))?;
+        if meta.len() > MAX_NATIVE_CONFIG_BYTES {
+            return Err("配置文件超过 2 MB 限制".to_string());
+        }
+        let raw = fs::read_to_string(&source).map_err(|e| format!("读取配置文件失败：{e}"))?;
+        let requested = core.as_deref().map(str::trim).unwrap_or("");
+        let detected = detect_core(Some(source.as_path()), &raw);
+        let selected = if requested.is_empty() || requested == "auto" {
+            detected?
+        } else if matches!(requested, "sing-box" | "xray" | "mihomo") {
+            if let Ok(hint) = &detected {
+                if hint != requested {
+                    return Err(format!("配置内容看起来是 {hint} 配置，与所选内核 {requested} 不一致"));
+                }
+            }
+            requested.to_string()
+        } else {
+            return Err("内核只能是 sing-box、xray 或 mihomo".into());
+        };
+        let prepared = prepare_native_config(&selected, &raw, SAFE_PROXY_PORT, SAFE_CLASH_PORT)?;
+        let mut store = load_store_strict(&root)?;
+        let profile = describe_native_profile(&source, &raw, &prepared, &selected)?;
+        let target = root.join(&profile.file_name);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("创建原生配置目录失败：{e}"))?;
+        }
+        fs::write(&target, raw.as_bytes()).map_err(|e| format!("保存原生配置失败：{e}"))?;
+        store.native_profiles.retain(|p| p.id != profile.id);
+        store.native_profiles.insert(0, profile.clone());
+        store.config_source = "native".to_string();
+        store.active_native_profile_id = profile.id.clone();
+        store.updated_at = now_unix();
+        if core_exe(&root, &selected).is_file() {
+            if let Err(err) = check_config_for_store(&root, &store) {
+                let _ = fs::remove_file(&target);
+                return Err(format!("配置校验失败：{err}"));
+            }
+        }
+        save_store_to(&root, &store)?;
+        build_view(&app, &root, None)
+    })
+    .await
+    .map_err(|e| format!("导入原生配置失败：{e}"))?
+}
+
+#[tauri::command]
+pub async fn standalone_activate_native_profile(app: tauri::AppHandle, profile_id: String) -> Result<StandaloneView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = op_lock().lock().map_err(|_| "操作锁异常".to_string())?;
+        let root = standalone_root(&app)?;
+        ensure_stopped_and_managed(&root, "切换原生配置")?;
+        let mut store = load_store_strict(&root)?;
+        let profile = store.native_profiles.iter().find(|p| p.id == profile_id).cloned()
+            .ok_or_else(|| "原生配置不存在".to_string())?;
+        store.config_source = "native".to_string();
+        store.active_native_profile_id = profile.id.clone();
+        store.updated_at = now_unix();
+        if core_exe(&root, normalize_core(&profile.core)).is_file() {
+            if let Err(err) = check_config_for_store(&root, &store) {
+                return Err(format!("配置校验失败（{}）：{err}", profile.name));
+            }
+        }
+        save_store_to(&root, &store)?;
+        build_view(&app, &root, None)
+    })
+    .await
+    .map_err(|e| format!("切换原生配置失败：{e}"))?
+}
+
+#[tauri::command]
+pub async fn standalone_use_managed_config(app: tauri::AppHandle) -> Result<StandaloneView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = op_lock().lock().map_err(|_| "操作锁异常".to_string())?;
+        let root = standalone_root(&app)?;
+        ensure_stopped_and_managed(&root, "切换到托管配置")?;
+        let mut store = load_store_strict(&root)?;
+        store.config_source = "managed".to_string();
+        store.active_native_profile_id.clear();
+        store.updated_at = now_unix();
+        let _ = check_config_for_store(&root, &store);
+        save_store_to(&root, &store)?;
+        build_view(&app, &root, None)
+    })
+    .await
+    .map_err(|e| format!("切换托管配置失败：{e}"))?
+}
+
+#[tauri::command]
+pub async fn standalone_delete_native_profile(app: tauri::AppHandle, profile_id: String) -> Result<StandaloneView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = op_lock().lock().map_err(|_| "操作锁异常".to_string())?;
+        let root = standalone_root(&app)?;
+        ensure_stopped_and_managed(&root, "删除原生配置")?;
+        let mut store = load_store_strict(&root)?;
+        let Some(pos) = store.native_profiles.iter().position(|p| p.id == profile_id) else {
+            return Err("原生配置不存在".to_string());
+        };
+        let removed = store.native_profiles.remove(pos);
+        if store.active_native_profile_id == removed.id {
+            store.active_native_profile_id.clear();
+            store.config_source = "managed".to_string();
+        }
+        store.updated_at = now_unix();
+        save_store_to(&root, &store)?;
+        let path = root.join(&removed.file_name);
+        let _ = fs::remove_file(path);
+        build_view(&app, &root, None)
+    })
+    .await
+    .map_err(|e| format!("删除原生配置失败：{e}"))?
+}
+
 // ── Tauri commands ─────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -192,6 +327,9 @@ pub async fn standalone_update_settings(app: tauri::AppHandle, settings: Value) 
         let mut store = load_store_strict(&root)?;
         if store.profile == "takeover" {
             return Err("正式接管模式下端口/内核/TUN 已锁定，请先回滚到隔离模式再修改".to_string());
+        }
+        if store.config_source == "native" {
+            return Err("当前正在使用原生配置，设置由配置文件决定；请先切换到托管配置".to_string());
         }
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]

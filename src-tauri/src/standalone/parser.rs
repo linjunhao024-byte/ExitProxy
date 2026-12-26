@@ -1621,6 +1621,8 @@ pub(super) fn import_clash_profile_internal(root: &Path, path: &str, replace: bo
             store.active_node_id = store.nodes.first().map(|n| n.id.clone()).unwrap_or_default();
         }
     }
+    store.config_source = "managed".to_string();
+    store.active_native_profile_id.clear();
     store.updated_at = now_unix();
     save_store_to(root, &store)?;
     Ok((store, nodes_added, groups_added, rules_added, providers_added, skipped, warnings))

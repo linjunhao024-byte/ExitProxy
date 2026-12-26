@@ -12,7 +12,7 @@ import type {
   StandaloneView,
 } from "../../types";
 
-export type Tab = "overview" | "nodes" | "groups" | "providers" | "routing" | "runtime" | "settings" | "diag";
+export type Tab = "overview" | "native" | "nodes" | "groups" | "providers" | "routing" | "runtime" | "settings" | "diag";
 
 export interface SettingsDraft {
   core: string;

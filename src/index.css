@@ -463,6 +463,23 @@ select:focus-visible,
   margin: 0;
 }
 
+.app-update-banner {
+  align-items: center;
+  border-color: color-mix(in oklab, var(--accent) 35%, var(--line));
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface));
+  color: var(--accent);
+}
+
+.app-update-banner .notice-copy {
+  flex: 1;
+}
+
+.app-update-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
 /* ── Bento overview ───────────────────────────────────────────────────────── */
 
 .overview-grid {

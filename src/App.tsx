@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   Cpu,
+  Download,
   FolderCog,
   Layers,
   LayoutGrid,
@@ -47,6 +48,7 @@ import {
   type NodeLayout,
 } from "./node-prefs";
 import type {
+  AppUpdateInfo,
   Dashboard,
   DelayPoint,
   DelayResult,
@@ -148,6 +150,9 @@ function App() {
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
   const theme = useMemo(() => resolveTheme(themePref, systemDark), [themePref, systemDark]);
+  const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
+  const [appUpdating, setAppUpdating] = useState(false);
   const [standaloneMode, setStandaloneMode] = useState<"main" | "takeover">("main");
   const [activePanel, setActivePanel] = useState<PanelKind | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -365,10 +370,34 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    invoke<AppUpdateInfo>("app_update_check", { force: false })
+      .then((info) => {
+        if (!cancelled) setAppUpdate(info);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   function showToast(message: string) {
     setToast(message);
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  }
+
+  async function installAppUpdate() {
+    if (appUpdating) return;
+    setAppUpdating(true);
+    try {
+      const message = await invoke<string>("app_update_install");
+      showToast(message);
+    } catch (err) {
+      showToast(`更新失败：${err}`);
+      setAppUpdating(false);
+    }
   }
 
   function setThemePreference(pref: ThemePref) {
@@ -1164,6 +1193,23 @@ function App() {
       />
 
       <main className="page">
+        {appUpdate?.available && !appUpdateDismissed && (
+          <div className="notice-banner app-update-banner" role="status">
+            <Download size={16} aria-hidden="true" />
+            <div className="notice-copy">
+              <p>GateDock v{appUpdate.latestVersion} 可用，当前 v{appUpdate.currentVersion}</p>
+            </div>
+            <div className="app-update-actions">
+              <button type="button" className="btn btn-primary btn-sm" disabled={appUpdating} onClick={() => void installAppUpdate()}>
+                {appUpdating ? <Loader2 size={14} className="spin" aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
+                {appUpdating ? "正在下载" : "下载并安装"}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={appUpdating} onClick={() => setAppUpdateDismissed(true)}>
+                忽略
+              </button>
+            </div>
+          </div>
+        )}
         {dashboard.warnings.length > 0 && (
           <div className="notice-banner" role="status">
             <AlertTriangle size={16} aria-hidden="true" />

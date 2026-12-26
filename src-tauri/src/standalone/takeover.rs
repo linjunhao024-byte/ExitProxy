@@ -144,6 +144,9 @@ pub(super) fn takeover_start_internal(app: &tauri::AppHandle, root: &Path) -> Re
     if store.profile == "takeover" {
         return Err("当前已处于正式接管模式，如需重新接管请先回滚".to_string());
     }
+    if store.config_source == "native" {
+        return Err("原生配置模式不支持正式接管；请使用本地代理端口或切换回托管配置".to_string());
+    }
     if !matches!(store.core.as_str(), "sing-box" | "mihomo") {
         return Err("正式接管仅支持 sing-box / Mihomo 内核（Xray 适配不支持接管）".to_string());
     }

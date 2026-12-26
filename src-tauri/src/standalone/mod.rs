@@ -24,6 +24,7 @@ use tauri::Emitter;
 
 mod commands;
 mod config;
+mod native;
 mod parser;
 mod runtime;
 mod runtime_sources;
@@ -34,6 +35,7 @@ mod tests;
 
 pub use commands::*;
 use config::*;
+use native::*;
 use parser::*;
 pub use runtime::*;
 pub use runtime_sources::*;
@@ -348,8 +350,47 @@ impl Default for InboundSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+pub struct NativeProfile {
+    pub id: String,
+    pub name: String,
+    pub core: String,
+    pub source_path: String,
+    pub file_name: String,
+    pub format: String,
+    pub imported_at: u64,
+    pub proxy_port: u16,
+    pub clash_port: u16,
+    pub tun: bool,
+    pub size_bytes: u64,
+    pub sha256: String,
+}
+
+impl Default for NativeProfile {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            core: "sing-box".to_string(),
+            source_path: String::new(),
+            file_name: String::new(),
+            format: "json".to_string(),
+            imported_at: 0,
+            proxy_port: SAFE_PROXY_PORT,
+            clash_port: SAFE_CLASH_PORT,
+            tun: false,
+            size_bytes: 0,
+            sha256: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct StandaloneStore {
     pub schema_version: u32,
+    pub config_source: String,
+    pub active_native_profile_id: String,
+    pub native_profiles: Vec<NativeProfile>,
     pub imported_from: String,
     pub imported_at: u64,
     pub updated_at: u64,
@@ -374,6 +415,9 @@ impl Default for StandaloneStore {
     fn default() -> Self {
         Self {
             schema_version: 1,
+            config_source: "managed".to_string(),
+            active_native_profile_id: String::new(),
+            native_profiles: Vec::new(),
             imported_from: String::new(),
             imported_at: 0,
             updated_at: 0,

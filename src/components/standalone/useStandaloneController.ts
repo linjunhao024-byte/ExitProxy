@@ -443,6 +443,81 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
     }
   }
 
+  async function importNativeConfigFile() {
+    try {
+      const selected = await open({
+        multiple: false,
+        title: "选择 sing-box / Xray / Mihomo 配置文件",
+        filters: [{ name: "配置文件", extensions: ["json", "yaml", "yml"] }],
+      });
+      if (typeof selected !== "string" || !selected.trim()) return;
+      setBusy("导入原生配置");
+      setError(null);
+      const next = await invoke<StandaloneView>("standalone_import_native_profile", { path: selected, core: null });
+      setView(next);
+      setTab("overview");
+      onToast("原生配置已导入并校验通过");
+    } catch (err) {
+      setError(String(err));
+      onToast(`导入原生配置失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function activateNativeProfile(profileId: string) {
+    setBusy("切换原生配置");
+    setError(null);
+    try {
+      const next = await invoke<StandaloneView>("standalone_activate_native_profile", { profileId });
+      setView(next);
+      setTab("overview");
+      onToast("已切换到原生配置");
+    } catch (err) {
+      setError(String(err));
+      onToast(`切换原生配置失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function useManagedConfig() {
+    setBusy("切换托管配置");
+    setError(null);
+    try {
+      const next = await invoke<StandaloneView>("standalone_use_managed_config");
+      setView(next);
+      onToast("已切换回托管配置");
+    } catch (err) {
+      setError(String(err));
+      onToast(`切换托管配置失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function deleteNativeProfile(profileId: string, name: string) {
+    const ok = await confirm(`删除原生配置「${name}」？原文件副本也会删除。`, {
+      title: "删除原生配置",
+      kind: "warning",
+      okLabel: "删除",
+      cancelLabel: "取消",
+    });
+    if (!ok) return;
+    setBusy("删除原生配置");
+    setError(null);
+    try {
+      const next = await invoke<StandaloneView>("standalone_delete_native_profile", { profileId });
+      setView(next);
+      onToast(`已删除原生配置「${name}」`);
+    } catch (err) {
+      setError(String(err));
+      onToast(`删除原生配置失败：${err}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function importFromV2rayn() {
     if (!importPath.trim()) {
       setError("请先选择或填写 v2rayN 安装目录");
@@ -905,13 +980,25 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
     }
   }
 
+  const nativeActive = view?.configSource === "native";
+  useEffect(() => {
+    if (nativeActive && ["nodes", "groups", "providers", "routing"].includes(tab)) {
+      setTab("overview");
+    }
+  }, [nativeActive, tab]);
+
   const initialized = Boolean(view?.initialized);
   const headers = [
     { id: "overview" as Tab, label: "概览", count: null as number | null },
-    { id: "nodes" as Tab, label: "节点与订阅", count: view?.nodes.length ?? 0 },
-    { id: "groups" as Tab, label: "策略组", count: view?.proxyGroups.length ?? 0 },
-    { id: "providers" as Tab, label: "规则提供者", count: view?.ruleProviders.length ?? 0 },
-    { id: "routing" as Tab, label: "路由规则", count: view?.rules.length ?? 0 },
+    { id: "native" as Tab, label: "原生配置", count: view?.nativeProfiles.length ?? 0 },
+    ...(nativeActive
+      ? []
+      : [
+          { id: "nodes" as Tab, label: "节点与订阅", count: view?.nodes.length ?? 0 },
+          { id: "groups" as Tab, label: "策略组", count: view?.proxyGroups.length ?? 0 },
+          { id: "providers" as Tab, label: "规则提供者", count: view?.ruleProviders.length ?? 0 },
+          { id: "routing" as Tab, label: "路由规则", count: view?.rules.length ?? 0 },
+        ]),
     { id: "runtime" as Tab, label: "运行监控", count: null },
     { id: "settings" as Tab, label: "设置与内核", count: null },
     { id: "diag" as Tab, label: "诊断与备份", count: null },
@@ -933,7 +1020,8 @@ export function useStandaloneController({ configPath, onToast }: StandalonePanel
     runtimeMirrorUrl, setRuntimeMirrorUrl, installRuntimeSource, importRuntimeArchive, rollbackRuntimeSource,
     runtimeUpdates, runtimeUpdateChecking, checkRuntimeUpdates, installLatestRuntimeSource,
     reload, loadBackups, restoreBackup, restartElevated, setClashMode, closeConnection,
-    makeHostDirect, callView, chooseImportFolder, importFromV2rayn, syncAssets, checkConfig,
+    makeHostDirect, callView, chooseImportFolder, importFromV2rayn, importNativeConfigFile,
+    activateNativeProfile, useManagedConfig, deleteNativeProfile, syncAssets, checkConfig,
     startCore, stopCore, restartCore, openDataDir, startTakeover, rollbackTakeover,
     setActiveNode, saveNode, deleteNode, testNode, saveSubscription, deleteSubscription,
     updateSubscription, updateAllSubscriptions, saveRule, toggleRule, deleteRule, moveRule,

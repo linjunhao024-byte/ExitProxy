@@ -10,7 +10,9 @@ A Windows proxy desktop client. It can read v2rayN 7.x data or manage sing-box, 
 
 - **v2rayN mode**: reads `guiConfigs/guiNDB.db` and `guiNConfig.json` to show nodes, routing, traffic and runtime status. Writes are backed up automatically.
 - **Standalone core**: runs without v2rayN. Supports sing-box, Mihomo and Xray with nodes, subscriptions, routing, policy groups, rule providers, TUN, system proxy takeover and rollback.
+- **Native configs**: import sing-box JSON, Xray JSON or Mihomo YAML and run the original file as-is. GateDock handles activation, validation and removal.
 - **Core management**: the full package bundles sing-box and `wintun.dll` and enables them on first launch. The lite package supports online install, mirror downloads, offline import, update checks and rollback.
+- **App updates**: checks GitHub Releases, verifies SHA-256 and installs updates in place.
 - **Diagnostics**: health check, route-hit analysis, active connections, logs, backup and restore, optional local history and health guard.
 - **Desktop**: dark / light themes, tray, `Ctrl+Alt+V` hotkey, `Ctrl+K` command palette and virtualized node list.
 
@@ -20,6 +22,7 @@ Get the latest build from [Releases](https://github.com/linjunhao024-byte/GateDo
 
 | File | Description |
 | --- | --- |
+| `GateDock-v<version>-windows-x64-setup.exe` | Installer (per-user, no admin required) |
 | `GateDock-v<version>-windows-x64-full.zip` | Full package with bundled sing-box and `wintun.dll` |
 | `GateDock-v<version>-windows-x64.exe` | Lite single executable without cores |
 
@@ -31,8 +34,8 @@ pwsh -File scripts/verify-release.ps1 -Version <version>
 
 ## Quick start
 
-1. Extract the full package or run the lite executable.
-2. Choose **v2rayN** (select the v2rayN data directory) or **Standalone core** (sing-box / Mihomo / Xray).
+1. Run the installer, or extract the full package / run the lite executable.
+2. Choose **v2rayN**, **Standalone core**, or import a native config file (sing-box JSON / Xray JSON / Mihomo YAML).
 
 See [docs/](docs/) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 
