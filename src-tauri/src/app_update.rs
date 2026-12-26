@@ -379,7 +379,7 @@ mod tests {
             Some(local)
         ));
         assert!(!is_installed_exe_path(
-            Path::new("D:\\Software\\GateDock\\GateDock.exe"),
+            Path::new("C:\\Tools\\GateDock\\GateDock.exe"),
             Some(local)
         ));
         assert!(!is_installed_exe_path(
