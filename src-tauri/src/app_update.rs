@@ -79,10 +79,7 @@ fn is_newer(latest: &str, current: &str) -> bool {
     }
 }
 
-fn pick_asset(assets: &[serde_json::Value]) -> Option<(String, String, String)> {
-    let named = |a: &serde_json::Value, suffix: &str| {
-        a.get("name").and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase().ends_with(suffix)
-    };
+fn pick_asset(assets: &[serde_json::Value], installed: bool) -> Option<(String, String, String)> {
     let url_of = |a: &serde_json::Value| {
         a.get("browser_download_url").and_then(|v| v.as_str()).unwrap_or("").to_string()
     };
@@ -90,15 +87,40 @@ fn pick_asset(assets: &[serde_json::Value]) -> Option<(String, String, String)> 
     let mut portable = None;
     for asset in assets {
         let name = asset.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        if name.to_ascii_lowercase().ends_with("-setup.exe") {
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with("-setup.exe") {
             setup = Some((name.to_string(), url_of(asset), "installer".to_string()));
-            break;
-        }
-        if name.to_ascii_lowercase().ends_with(".exe") && !name.to_ascii_lowercase().contains("setup") {
+        } else if lower.ends_with(".exe") && !lower.contains("setup") {
             portable = Some((name.to_string(), url_of(asset), "portable".to_string()));
         }
     }
-    setup.or(portable)
+    if installed {
+        setup.or(portable)
+    } else {
+        portable.or(setup)
+    }
+}
+
+fn is_installed_exe_path(exe: &Path, local_appdata: Option<&Path>) -> bool {
+    let Some(local) = local_appdata else { return false; };
+    let Some(parent) = exe.parent() else { return false; };
+    let expected = local.join("GateDock");
+    parent
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&expected.to_string_lossy())
+}
+
+fn current_install_is_installed() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        let Ok(exe) = std::env::current_exe() else { return false; };
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        is_installed_exe_path(&exe, local.as_deref())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
 }
 
 fn parse_checksum(files_text: &str, asset_name: &str) -> Option<String> {
@@ -129,7 +151,7 @@ fn fetch_latest() -> Result<AppUpdateInfo, String> {
     }
     let current = env!("CARGO_PKG_VERSION").to_string();
     let assets = release.get("assets").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-    let Some((asset_name, install_url, kind)) = pick_asset(&assets) else {
+    let Some((asset_name, install_url, kind)) = pick_asset(&assets, current_install_is_installed()) else {
         return Err("最新 Release 中没有可用的 Windows 安装包或可执行文件".to_string());
     };
     if !install_url.starts_with(RELEASE_DOWNLOAD_PREFIX) {
@@ -238,7 +260,7 @@ $installer = '{installer}'
 $launch = '{launch}'
 $proc = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
 if ($proc.ExitCode -ne 0) {{ exit $proc.ExitCode }}
-$candidates = @($launch, (Join-Path $env:LOCALAPPDATA 'GateDock\GateDock.exe'))
+$candidates = @((Join-Path $env:LOCALAPPDATA 'GateDock\gatedock.exe'), $launch)
 foreach ($candidate in $candidates) {{
   if ($candidate -and (Test-Path -LiteralPath $candidate)) {{
     Start-Process -FilePath $candidate
@@ -271,6 +293,7 @@ $old = "$dst.old"
 if (Test-Path -LiteralPath $old) {{ Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }}
 if (Test-Path -LiteralPath $dst) {{ Move-Item -LiteralPath $dst -Destination $old -Force }}
 Copy-Item -LiteralPath $src -Destination $dst -Force
+Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
 Start-Process -FilePath $dst
 "#,
         pid = pid,
@@ -335,14 +358,35 @@ mod tests {
     }
 
     #[test]
-    fn picks_installer_before_portable() {
+    fn picks_installer_for_installed_and_portable_for_portable() {
         let assets = vec![
             serde_json::json!({"name": "GateDock-v0.14.0-windows-x64.exe", "browser_download_url": "https://github.com/linjunhao024-byte/GateDock/releases/download/v0.14.0/GateDock-v0.14.0-windows-x64.exe"}),
             serde_json::json!({"name": "GateDock-v0.14.0-windows-x64-setup.exe", "browser_download_url": "https://github.com/linjunhao024-byte/GateDock/releases/download/v0.14.0/GateDock-v0.14.0-windows-x64-setup.exe"}),
         ];
-        let picked = pick_asset(&assets).unwrap();
-        assert_eq!(picked.0, "GateDock-v0.14.0-windows-x64-setup.exe");
-        assert_eq!(picked.2, "installer");
+        let installed = pick_asset(&assets, true).unwrap();
+        assert_eq!(installed.0, "GateDock-v0.14.0-windows-x64-setup.exe");
+        assert_eq!(installed.2, "installer");
+        let portable = pick_asset(&assets, false).unwrap();
+        assert_eq!(portable.0, "GateDock-v0.14.0-windows-x64.exe");
+        assert_eq!(portable.2, "portable");
+    }
+
+    #[test]
+    fn detects_installed_location_only_under_localappdata_gatedock() {
+        let local = Path::new("C:\\Users\\demo\\AppData\\Local");
+        assert!(is_installed_exe_path(
+            Path::new("C:\\Users\\demo\\AppData\\Local\\GateDock\\gatedock.exe"),
+            Some(local)
+        ));
+        assert!(!is_installed_exe_path(
+            Path::new("D:\\Software\\GateDock\\GateDock.exe"),
+            Some(local)
+        ));
+        assert!(!is_installed_exe_path(
+            Path::new("C:\\Users\\demo\\AppData\\Local\\GateDock\\nested\\gatedock.exe"),
+            Some(local)
+        ));
+        assert!(!is_installed_exe_path(Path::new("C:\\GateDock\\gatedock.exe"), None));
     }
 
     #[test]

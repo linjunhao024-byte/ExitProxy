@@ -1,6 +1,6 @@
 # GateDock Architecture
 
-> Applies to v0.13.5. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, Xray, or Wintun / WireGuard.
+> Applies to v0.14.1. GateDock is an independent project and is not affiliated with v2rayN, sing-box, Mihomo, Xray, or Wintun / WireGuard.
 
 ## 1. Product shape
 
@@ -21,6 +21,7 @@ GateDock is a local desktop console made of two cooperating halves:
 │  main_history  optional local SQLite history               │
 │  main_guard    optional health guard / failover            │
 │  main_probe    node delay & URL probe                      │
+│  app_update    GitHub Release check & self-update           │
 │  standalone/   sing-box / Mihomo / Xray runtime & takeover │
 └───────────┬───────────────────────┬────────────────────────┘
             │ read-only / guarded   │ child processes & local HTTP
@@ -50,13 +51,15 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 - Copies required binaries/rulesets from a user-supplied v2rayN installation or standalone source directory at import/prepare time. The source repository does not ship those binaries; GitHub Releases additionally provide a full Windows package with unmodified official sing-box and `wintun.dll` beside `GateDock.exe`.
 - Full-package provisioning: on startup `standalone_root` invokes `runtime_sources::ensure_bundled_cores`. When `cores/sing-box/sing-box.exe` exists next to the executable and the app data directory has no core yet, the bundled core is copied atomically into `%APPDATA%\com.gatedock.app\standalone\cores\sing-box\` and recorded as a verified install; bundled `wintun.dll` is copied to `standalone/wintun.dll`, `cores/sing-box/` and `cores/xray/`. Existing cores are never overwritten by the bundled copy. Lite installations simply find no bundled `cores/` directory and continue to download/import cores via the manager.
 - Core update checking: `runtime_sources::check_runtime_updates` calls GitHub `releases/latest` for each manifest project with `curl`, renders the Windows asset name from `assetTemplate`, reads the GitHub Release asset `digest` (`sha256:...`) as the trusted digest, compares versions, and caches `runtime/update-check.json` (6h success / 5m error TTL, forceable). `install_latest_runtime_source` re-queries upstream before downloading: with an official digest it verifies strictly; without one it requires explicit `acceptUnverified=true`, records `verification: "unverified"`, and still backs up the previous core. Installation records live in `runtime/installed-sources.json`.
+- Native config pass-through: `standalone/native.rs` accepts sing-box JSON, Xray JSON and Mihomo YAML up to 2 MB, detects the core, stores the original text under `standalone/native/`, and lets the core run it with only the minimal local inbound / controller injection needed for GateDock to observe traffic. Native mode disables takeover, managed routing and settings edits; switching back to managed restores generated configs.
+- Application self-update: `app_update.rs` checks the repository's latest GitHub Release at startup (10-minute in-memory cache, silent on failure). Installed builds (`%LOCALAPPDATA%\GateDock\`) download the NSIS `-setup.exe`, verify it against `SHA256SUMS.txt`, run it silently and relaunch the installed binary; portable builds download the standalone exe and replace themselves in place. Any checksum mismatch deletes the download and aborts.
 
 ## 3. Frontend structure
 
 - `src/App.tsx`: shell state, panel routing, refresh scheduling (visible-only 30s timer), hotkeys, preview entry, first-run onboarding trigger (`gatedock-onboarding-v1`).
-- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.13.5` version chip.
-- `src/components/OnboardingWizard.tsx`: one-time first-run wizard (main mode / standalone mode / local-first safety notes); skipped in browser preview.
-- Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs, controller, `RuntimeSourcesCard`), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
+- `src/components/StatusBar.tsx`: compact two-row header, navigation, mode badge, `v0.14.1` version chip.
+- `src/components/OnboardingWizard.tsx`: one-time first-run wizard (v2rayN / standalone entry cards); skipped in browser preview.
+- Domain panels: `DiagnosticsPanel`, `ConnectionsPanel`, `RoutingPanel`, `HistoryPanel`, `GuardPanel`, `BackupsPanel`, `LogsPanel`, `StandalonePanel` (+ `standalone/` tabs including `NativeTab`, controller, `RuntimeSourcesCard`), `NodeDetail`, virtualized node grid/table, `TrafficStrip`.
 - Pure logic modules: `node-groups.ts`, `node-filter.ts`, `node-prefs.ts`, `connections.ts`, `guard.ts`, `history-insights.ts`, `theme-pref.ts`, `routing-*`.
 - `src/preview-mock.ts`: deterministic browser preview data (`?preview=1`), no real config access.
 - `src/theme-boot.ts`: external module imported before React so strict production CSP (`script-src 'self'`) does not block theme initialization.
@@ -68,12 +71,14 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 | `src-tauri/src/platform.rs` | Cross-platform abstraction: process lookup, TUN adapter check, autostart, system-proxy query, path opening and `curl` selection (Windows keeps native Win32 APIs; non-Windows uses macOS/Linux equivalents) |
 | `src-tauri/src/main.rs` | App setup, IPC commands, settings, `GATEDOCK_CONFIG_DIR` / `GATEDOCK_AUTO_EXIT_MS` test hooks, DB snapshot, dashboard, tray, window state, config watcher, health monitor, lightweight traffic snapshot, platform wrappers, legacy app-data migration |
 | `main_probe.rs` | Node delay tests and URL probing through temporary core processes |
+| `app_update.rs` | App update check, SHA-256 verification, NSIS silent install / portable in-place replacement |
 | `main_routing.rs` / `main_routing_diag.rs` | Routing rule CRUD, ordering/toggling, backup-before-write, hit-chain diagnosis and rule lints |
 | `main_backups.rs` | Unified backup listing, JSON field diff, SQLite table diff, guarded restore |
 | `main_history.rs` | Optional local SQLite history recorder, retention cleanup, aggregation |
 | `main_guard.rs` | Optional background health guard, failover ordering, maintenance window, rollback |
 | `standalone/mod.rs` | Standalone models, store, paths |
 | `standalone/config.rs` | sing-box / Xray / Mihomo config generation and validation |
+| `standalone/native.rs` | Native sing-box / Xray / Mihomo config detection, minimal injection and profile store |
 | `standalone/parser.rs` | Share-link, subscription, Clash YAML parse/import/export |
 | `standalone/runtime.rs` | Core lifecycle, status view, Clash API, runtime snapshots/backups |
 | `standalone/takeover.rs` | System proxy and takeover/rollback; write paths are Windows-only and return an explicit “Windows only / use isolated mode” error elsewhere |
@@ -87,7 +92,7 @@ The application window is a Tauri WebView. Closing the window hides it to the sy
 All application-owned state lives under the Tauri app config directory:
 
 - Windows: `%APPDATA%\com.gatedock.app\`
-- Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/runtime/` (including `installed-sources.json`, `update-check.json`, `downloads/`), `standalone/rulesets/`, `standalone/cores/` (provisioned/downloaded cores plus backups), window state.
+- Contents: `settings.json`, `history.db`, `history-settings.json`, `guard-settings.json`, `guard-state.json`, `standalone/store.json`, `standalone/native/` (imported native config files), `standalone/runtime/` (including `installed-sources.json`, `update-check.json`, `downloads/`), `standalone/rulesets/`, `standalone/cores/` (provisioned/downloaded cores plus backups), window state. App update downloads go to `%LOCALAPPDATA%\GateDock\updates\`.
 - v0.11.1+ migrates an existing `%APPDATA%\com.exitproxy.app` (preferred, from the temporary rename) or `%APPDATA%\com.v2rayn.webui` directory on first launch if the new `com.gatedock.app` directory is absent/empty; legacy directories are left untouched for rollback. v0.12.1 adds `GATEDOCK_CONFIG_DIR` for isolated tests/benchmarks (when set, legacy migration is skipped).
 - Onboarding dismissal is stored in browser `localStorage` (`gatedock-onboarding-v1`), not in the Rust settings file.
 - v2rayN data directory is selected by the user and is never copied wholesale into the app data root in main mode.

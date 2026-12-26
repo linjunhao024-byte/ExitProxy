@@ -29,7 +29,7 @@ Get the latest build from [Releases](https://github.com/linjunhao024-byte/GateDo
 Windows builds are currently unsigned, so SmartScreen may show an "Unknown publisher" warning. Verify files with `SHA256SUMS.txt` or:
 
 ```powershell
-pwsh -File scripts/verify-release.ps1 -Version <version>
+pwsh -File scripts/verify-release.ps1 -AssetPath .\GateDock-v<version>-windows-x64-setup.exe
 ```
 
 ## Quick start
